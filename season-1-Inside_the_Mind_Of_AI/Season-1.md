@@ -269,3 +269,42 @@
 * Good Harts - Low Intution
 * Knowledge vs Behaviour
 * Difference between Training and Post Training 
+
+## Episode-09 | Can AI Really think?
+  * What is Thinking/Reasoning ?
+    - Difference between thinking and reasoning
+    - Difference between Direct generation and Reasoning oriented generation
+      - https://namastedev.com/topics/can-ai-really-think/what-is-reasoning-oriented-generation
+
+  * What is reasoning model?
+    - DeepSeek-R1 Model 
+      - Research Paper - https://arxiv.org/pdf/2501.12948
+    - List of all reasoning model
+  * What is Intermediate Reasoning?
+    - https://namastedev.com/topics/can-ai-really-think/how-do-reasoning-models-perform-intermediate-computations-during-inference
+
+  * Chain of thought
+    - https://arxiv.org/pdf/2201.11903
+
+  * More computation during inference helps
+    - Inference = Prompt -> Forword Pass -> Answer
+    - Training Time Compute + Inference Time Compute
+    - More Tokens !== More Intelligence
+
+  * How do we teach model to reason ?
+    - Answer is -> Reinforcement Learning 
+  * Reinforcement Learning for verrifiable tasks
+  * RLVR - Reinforcement Learning with verifiable Rewards (IMP)
+  * Three types of evaluation 
+    - Deterministic evaluater
+    - Human Evaluator
+    - Model Evaluator
+  * LLMs as a Judge
+  * What is Tree of thoughts?
+  * What is Graph of thoughts?
+  * Visible reasoning is not necessorly faithful
+  * Why some systems do not expose raw reasoning traces
+  * Limit of Reasoning Model
+
+    
+
