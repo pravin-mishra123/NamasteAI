@@ -208,6 +208,8 @@
   - Does Backpropagation fix the weight?
 * Which algorithm use the gradient to update the weight/parameter?
   - Algorithm - Gradient Descent
+  - Read this blog : https://medium.com/@dancerworld60/optimizers-part-1-gradient-descent-and-its-variants-d11dac1d6b2
+  - https://medium.com/@anmoltalwar/gradient-descent-72b8d138cabe
   - Core components :-  
     - Loss function -> Gradient -> Learning Rate
   - Main Types:-
@@ -224,4 +226,38 @@
   - Sample Data/Inputs -> Forword Pass -> Calculate Loss -> Backpropagation -> Gradient Descent (Optimizer) -> Better Model
 
   - "You keep doing this again an again and again for a huge an huge amount of traning Data
+
+## Episode-08 | From a Base Model to an AI Assistant
+* Common Crawl
+  - About Comman Crawl - https://en.wikipedia.org/wiki/Common_Crawl
+  - https://dev.to/extractdata/inside-common-crawl-the-dataset-behind-ai-models-and-its-real-world-limits-2eo2
+  - Website - https://commoncrawl.org/
+  - Common Crawl Github - https://github.com/commoncrawl
+
+* FineWeb - FineWeb is a massive opensource data set created by Hugging face designed for pretraing LLMs
+  - Hugging Face
+    - https://huggingface.co/spaces/HuggingFaceFW/blogpost-fineweb-v1
+    - https://medium.com/@zcking/fineweb-the-new-pile-for-llms-db72f286f6b5
+    - https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+    - https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+
+
+
+
+* Reinforcement Learning with human feedback
+  * What is Reinforcement Learning?
+    - https://en.wikipedia.org/wiki/Reinforcement_learning
+    - https://www.geeksforgeeks.org/machine-learning/what-is-reinforcement-learning/
+
+
+
+
+    Episode-09 | Can AI Really think?
+* Difference between thinking and reasoning
+* Difference between Direct generation and Reasoning oriented generation
+- https://namastedev.com/topics/can-ai-really-think/what-is-reasoning-oriented-generation
+
+* Chain of thought
+    - https://arxiv.org/pdf/2201.11903
+    
 
