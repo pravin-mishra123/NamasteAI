@@ -241,23 +241,31 @@
     - https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
     - https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 
+* Base Model
+* Post Training (IMP)
+* Superwised Fine Tuning (SFT)
+* Instructions Training 
+* Knowledge of self is hard coded
+* Conversation Formatting
+  - System
+  - User
+  - Assistant
+* Human Preferences
+  - Generator vs Discriminator/Evaluation Gap
+* What is Reward Model (IMP) ?
+  - How does Reward Model Learn ?
 
-
-
-* Reinforcement Learning with human feedback
+* Reinforcement Learning with human feedback (RLHF) - IMP
   * What is Reinforcement Learning?
     - https://en.wikipedia.org/wiki/Reinforcement_learning
     - https://www.geeksforgeeks.org/machine-learning/what-is-reinforcement-learning/
-
-
-
-
-    Episode-09 | Can AI Really think?
-* Difference between thinking and reasoning
-* Difference between Direct generation and Reasoning oriented generation
-- https://namastedev.com/topics/can-ai-really-think/what-is-reasoning-oriented-generation
-
-* Chain of thought
-    - https://arxiv.org/pdf/2201.11903
-    
-
+    - Key Parts of Reinforrcement Learning 
+    - Key Concepts and approaches 
+    - Common Application
+  
+* What do we get out of Post training
+* What is Lossy Simulation of human preferences
+* What is Reward Hacking ?
+* Good Harts - Low Intution
+* Knowledge vs Behaviour
+* Difference between Training and Post Training 
