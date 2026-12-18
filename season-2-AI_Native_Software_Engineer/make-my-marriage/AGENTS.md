@@ -36,6 +36,16 @@ Run commands from the Make My Marriage app root. Use the Node version in
   [API specification](docs/API_SPECIFICATION.md). Record unresolved contract
   choices before implementing the affected workflow.
 
+## Project status
+
+- Read [Project status](docs/PROJECT_STATUS.md) before starting a major feature.
+- Whenever a major feature is added or materially changed, update that file
+  in the same change. Refresh the current status and last-updated date, then
+  append a dated milestone or update the existing entry for work in progress.
+- Preserve completed milestones. Record what works, what was verified, and
+  what remains. Distinguish demos and placeholders from working features.
+  Routine fixes only need an entry if they change a milestone's status.
+
 ## Verification
 
 Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`,
