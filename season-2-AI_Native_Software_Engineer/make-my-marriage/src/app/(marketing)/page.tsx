@@ -1,25 +1,31 @@
-import { ArrowRight } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import type { Metadata } from "next";
+import "@fontsource-variable/playfair-display";
+import "@fontsource-variable/playfair-display/wght-italic.css";
+import { Navigation, Footer, Hero, Closing } from "@/features/homepage/landing";
+import { Workspace } from "@/features/homepage/workspace";
+import { Planning, GuestExperience } from "@/features/homepage/showcase";
+import "./homepage.css";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: "Make My Marriage | Wedding planning for couples and families",
+  },
+  description:
+    "Plan your wedding together. Organize ceremonies, assign tasks, record expenses and collect household RSVPs in one shared wedding workspace.",
+};
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 items-center px-6 py-20">
-      <div className="max-w-xl space-y-6">
-        <h1 className="font-serif text-5xl tracking-tight text-primary sm:text-7xl">
-          Make My Marriage
-        </h1>
-        <p className="max-w-md text-lg leading-relaxed text-muted-foreground">
-          One place to plan your wedding and coordinate with the people helping
-          you.
-        </p>
-        <Button asChild className="h-11 px-4">
-          <Link href="/login">
-            Sign in
-            <ArrowRight aria-hidden="true" data-icon="inline-end" />
-          </Link>
-        </Button>
-      </div>
-    </main>
+    <div className="homepage" id="top">
+      <Navigation />
+      <main>
+        <Hero />
+        <Workspace />
+        <Planning />
+        <GuestExperience />
+        <Closing />
+      </main>
+      <Footer />
+    </div>
   );
 }
