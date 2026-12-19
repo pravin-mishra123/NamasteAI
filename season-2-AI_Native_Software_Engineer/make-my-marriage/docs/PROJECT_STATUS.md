@@ -1,14 +1,24 @@
 # Make My Marriage project status
 
-Last updated 2026-12-19
+Last updated 2026-12-20
 
 ## Current status
 
+Wedding creation, onboarding and Phase 1 of the organizer overview are complete.
+All three code review findings and all three manual QA issues have been resolved.
+
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
-Organizers can [log in](http://localhost:3000/login) with email and password
-and log out from the protected onboarding page. Login and logout now update
-other open tabs. Onboarding is still a placeholder. Password recovery, wedding
-creation and the functional organizer dashboard remain to be built.
+Organizers can [log in](http://localhost:3000/login), complete
+[wedding setup](http://localhost:3000/onboarding) and edit their wedding
+details and welcome note on the [organizer overview](http://localhost:3000/dashboard).
+The countdown uses the saved wedding time zone.
+Login, logout and wedding creation update other open tabs. The homepage workspace
+remains a demo. Invitations, publishing and dashboard metrics are pending.
+
+## Deferred to V2
+
+- Forgotten-password recovery, reset links and recovery emails were deferred
+  on 2026-12-19. See the [PRD change record](PRD.md#change-control).
 
 ## Known issues for V1
 
@@ -79,3 +89,48 @@ creation and the functional organizer dashboard remain to be built.
 - Formatting, lint, type checking, 12 unit tests, five integration tests and
   the production build passed. Manual testing and code review are complete.
   The signup disclosure described under Known issues remains deferred.
+
+### 2026-12-20 — Wedding creation and onboarding · Complete
+
+- Updated all three layouts from the revised Stitch screens. Onboarding requires
+  both names, a local date and one free-text location. Existing structured
+  locations remain readable. The title can be suggested or left blank to use
+  both names. Description is optional. The four time zones default to Asia/Kolkata.
+- Added authenticated POST and GET at /api/v1/wedding. Creation assigns the
+  creator as Admin, reserves a unique slug, creates an unpublished website
+  and seeds task, expense and vendor categories in one MongoDB transaction.
+- Checked the production build in Chrome at 320, 390, 768, 1366 and 1440 pixels.
+  Verified inline validation, suggested and custom names, creation, two-tab
+  dashboard navigation and returning to onboarding after creation.
+- Formatting, lint, type checks, 14 unit tests, six integration tests and the
+  production build passed. A local replica set covered concurrent submissions,
+  rollback, duplicate slugs and account isolation. Atlas was not used for these tests.
+
+### 2026-12-20 — Organizer wedding overview · Phase 1 complete
+
+- Replaced the summary with the Stitch desktop and mobile layouts, responsive
+  navigation, bundled default covers, a countdown and the actual website status.
+- Admins and Managers can save names, date, location, venue and a welcome note
+  through PATCH /api/v1/wedding. The note uses the original 1,000-character
+  description limit. Revision checks reject stale edits and preserve the slug.
+- Chrome checks covered 320, 390, 768, 1024, 1280 and 1440 pixels, mobile
+  navigation, successful save, persistence after reload and a second stale tab.
+  Formatting, lint, type checks, 14 unit tests, six integration tests and the
+  production build passed. Tests used an isolated local MongoDB replica set.
+- Guest pages, cover uploads, preview and publishing, search, quick add and
+  other organizer modules remain pending. RSVP and event counts are unavailable.
+
+### 2026-12-20 — Wedding review and manual QA · Complete
+
+- Removed example names from setup. Fixed a stale development model that still
+  required country and state. Verified Atlas connectivity and tested creation
+  against an isolated local replica set.
+- Both forms use POST and disable submission until hydration. Existing locations
+  retain address and map data during edits, including countries outside the form
+  choices. Each save returns its own revision atomically.
+- Verified in Chrome that offline saves show a visible alert and preserve edits.
+  Reconnecting, retrying and reloading retained the new venue. Desktop Tab order
+  follows Country → State → City → Venue. Whitespace-only city input shows an
+  inline error, receives focus and clears the error when corrected.
+- Final checks passed on Node 24.24.0, including formatting, lint, TypeScript,
+  16 unit tests, seven integration tests and the production build.

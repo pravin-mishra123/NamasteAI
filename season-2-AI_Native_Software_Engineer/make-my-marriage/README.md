@@ -4,8 +4,8 @@ Make My Marriage is an India-first wedding planning application with one shared
 workspace per wedding and link-based access for guests.
 
 See [Project status](docs/PROJECT_STATUS.md) for completed features and remaining
-work. The homepage, signup, login and logout are available. Wedding setup and
-the dashboard are placeholders.
+work. After signup or login, organizers can create a wedding, edit its details
+and view the countdown on the protected dashboard.
 
 ## Local development
 

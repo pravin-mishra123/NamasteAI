@@ -51,11 +51,11 @@ Revoke current session. Input: none. Output: no body.
 
 Current account and membership. Input: none. Output: User.
 
-**POST /api/v1/auth/forgot-password** — P · 202
+**POST /api/v1/auth/forgot-password** — V2 · P · 202
 
 Generic acknowledgement; queue recovery if eligible. Input: object (email). Output: Ack.
 
-**POST /api/v1/auth/reset-password** — P · 200
+**POST /api/v1/auth/reset-password** — V2 · P · 200
 
 Consume recovery token and revoke prior sessions. Input: object (token, password). Output: Ack.
 
@@ -69,6 +69,11 @@ Change password and rotate session. Input: object (currentPassword, newPassword)
 
 Create wedding and creator membership atomically. Input: object (name, brideName, groomName, weddingDate, timezone, location, description, coverMediaId, contact). Output: Wedding.
 
+Onboarding accepts a blank or omitted name and derives it from both names.
+Description is optional (up to 1,000 characters). For this endpoint the single
+location field is stored verbatim after trimming in location.city. State and
+country may be omitted for weddings. Existing structured locations remain valid.
+
 **GET /api/v1/wedding** — O · 200
 
 Get current wedding. Input: none. Output: Wedding.
@@ -76,6 +81,15 @@ Get current wedding. Input: none. Output: Wedding.
 **PATCH /api/v1/wedding** — O · 200
 
 Update wedding details. Input: object (name, brideName, groomName, weddingDate, timezone, location, description, coverMediaId, contact). Output: Wedding.
+
+The organizer overview supports the text fields, date, timezone and location
+(including venueName). PATCH merges supplied location fields and preserves
+omitted fields, including address and map metadata. Send null to clear state,
+country or venueName. Reads allow countries outside the form choices. Empty
+description clears the note. GET and POST return revision (initially 0).
+Send If-Match with the quoted wedding ID and revision joined by a hyphen.
+Missing or stale preconditions return 428 or 412. Scope always comes from the
+session. The slug stays unchanged. Cover uploads and contact are deferred.
 
 ### 03 Dashboard
 

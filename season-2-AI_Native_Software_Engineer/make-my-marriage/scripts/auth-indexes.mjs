@@ -1,4 +1,9 @@
 import mongoose from "mongoose";
+import {
+  Wedding,
+  Website,
+  Category,
+} from "../src/server/modules/wedding/models.ts";
 import { User, Session } from "../src/server/modules/auth/models.ts";
 import { RateLimit } from "../src/server/security/rate-limit-model.ts";
 
@@ -10,7 +15,7 @@ try {
     autoIndex: false,
     serverSelectionTimeoutMS: 5000,
   });
-  for (const model of [User, Session, RateLimit]) {
+  for (const model of [User, Session, RateLimit, Wedding, Website, Category]) {
     await model.createIndexes();
     console.log("Indexes ready for", model.collection.name);
   }

@@ -1,10 +1,16 @@
 "use client";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { LogOut } from "lucide-react";
 import { finishAuthChange, useSessionSync } from "./session-sync";
 
-export function Logout({ accountId }: { accountId: string }) {
-  useSessionSync(accountId);
+export function Logout({
+  accountId,
+  weddingId,
+}: {
+  accountId: string;
+  weddingId: string | null;
+}) {
+  useSessionSync(accountId, weddingId);
   const [status, setStatus] = useState<"ready" | "pending" | "failed">("ready");
   async function logout() {
     setStatus("pending");
@@ -20,17 +26,22 @@ export function Logout({ accountId }: { accountId: string }) {
     setStatus("failed");
   }
   return (
-    <div className="mt-5">
-      <Button
-        variant="outline"
-        className="h-11"
+    <div className="relative">
+      <button
+        className="flex h-11 cursor-pointer items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground hover:text-primary"
         disabled={status === "pending"}
         onClick={logout}
       >
-        {status === "pending" ? "Logging out…" : "Log out"}
-      </Button>
+        <LogOut size={17} className="hidden sm:block" />
+        {status === "pending" ? "Logging out…" : "Logout"}
+      </button>
       {status === "failed" && (
-        <p role="alert">Couldn’t log out. Please try again.</p>
+        <p
+          className="absolute right-0 w-52 bg-card p-2 text-sm text-destructive"
+          role="alert"
+        >
+          Couldn’t log out. Please try again.
+        </p>
       )}
     </div>
   );

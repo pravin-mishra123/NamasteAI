@@ -84,7 +84,7 @@ A family can create a wedding, invite organizers, manage tasks and expenses, inv
 
 ### Primary user journeys
 
-**J-01 Create a wedding** Register → verify email → create wedding → become Admin → invite co-Admin/managers → add events and tasks → publish website.
+**J-01 Create a wedding** Register → create wedding → become Admin → invite co-Admin/managers → add events and tasks → publish website.
 
 **J-02 Join a wedding** Receive email → open valid organizer invitation → register or sign in with matching email → join as Manager → use shared dashboard.
 
@@ -108,13 +108,13 @@ Organizer: Dashboard, Events, Tasks, Organizers, Expenses, Vendors (My Vendors /
 
 P0 \| Secure organizer access.
 
-**FR-01.1** Register with name, email and password; verify email; log in, log out, reset or change password; manage name and optional profile photo/contact.
+**FR-01.1** Register with name, email and password without mandatory email verification; log in, log out, change password while signed in and manage name and optional profile photo/contact. Forgotten-password recovery is deferred to V2.
 
-**FR-01.2** Accept email-bound organizer invitations. A verified account may belong to exactly one wedding at a time; existing membership blocks joining or creating a second wedding.
+**FR-01.2** Accept email-bound organizer invitations. An account may belong to at most one wedding at a time; existing membership blocks joining or creating a second wedding.
 
 **FR-01.3** Maintain authenticated sessions, revoke access on removal, handle expired or invalid links and display actionable errors.
 
-**Acceptance criteria** A new verified account can create a wedding. An invited account joins only the intended wedding; duplicate or cross-wedding joins fail. Guests can RSVP without authentication.
+**Acceptance criteria** A newly signed-in account can create a wedding without email verification. An invited account joins only the intended wedding; duplicate or cross-wedding joins fail. Guests can RSVP without authentication.
 
 ### 02 Wedding workspace
 
@@ -266,7 +266,7 @@ P0 \| Capture household attendance without login.
 
 P0 \| Deliver essential communications without in-app notifications.
 
-**FR-13.1** Send account verification, password reset, organizer invitation, guest invitation and RSVP confirmation email using predefined templates with personalized fields.
+**FR-13.1** Send organizer invitation, guest invitation and RSVP confirmation email using predefined templates with personalized fields. Password reset email is deferred to V2.
 
 **FR-13.2** Organizers can trigger pending RSVP reminders and event reminders for selected guests or groups; send relevant schedule changes and optional gallery/stream information.
 
@@ -461,6 +461,12 @@ The approved feature specification establishes the release baseline. The followi
 Multiple weddings per account, complex RBAC, separate family workspaces, private expenses, budgeting, payment schedules/partial-payment management, vendor transactions or marketplace, guest accounts, individual family-member records, additional-guest approval, accommodation, travel/transport, automated WhatsApp/SMS, real-time collaboration, in-app notifications, activity logs, custom website builder, custom streaming, AI assistant/face recognition, shopping/inventory, gift/Shagun, catering system and native apps. Monetization and professional planner portal remain future considerations.
 
 ### Change control
+
+**2026-12-19 — Release scope revision.** The product owner prioritized wedding
+creation and onboarding next. Move forgotten-password requests, reset links
+and recovery emails (FR-01.1 and FR-13.1) to V2. V1 acceptance excludes those
+flows. Signed-in password changes and invitation identity safeguards remain
+in scope. J-01 and FR-01 now reflect the existing open-signup decision.
 
 Treat any scope change as a PRD revision: record decision, reason, affected requirement IDs, release priority and acceptance changes. Resolve provisional defaults before final design/build of affected modules. Next artifacts: user flows and wireframes, design system, high-level/low-level system design, data model, API contracts and engineering backlog.
 

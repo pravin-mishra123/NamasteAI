@@ -1,21 +1,36 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import { redirect } from "next/navigation";
+import { currentAccount } from "@/server/auth/session";
+import {
+  currentWedding,
+  websiteStatus,
+} from "@/server/modules/wedding/workspace";
+import { WeddingFrame } from "@/features/wedding/frame";
+import { Overview } from "@/features/wedding/overview";
 
-export const metadata: Metadata = {
+export const metadata = {
   title: "Organizer dashboard",
   robots: { index: false, follow: false },
 };
-
-export default function DashboardPage() {
+export default async function Dashboard() {
+  const user = await currentAccount();
+  if (!user) redirect("/login");
+  if (!user.weddingId) redirect("/onboarding");
+  const wedding = await currentWedding(user);
+  if (!wedding)
+    return (
+      <WeddingFrame
+        user={user}
+        title="Wedding unavailable"
+        subtitle="We couldn’t load your wedding. Please try again later."
+      >
+        {null}
+      </WeddingFrame>
+    );
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 space-y-3 px-6 py-16">
-      <Link href="/" className="mb-6 inline-block font-semibold text-primary">
-        ← Make My Marriage
-      </Link>
-      <h1 className="text-3xl font-semibold">Organizer dashboard</h1>
-      <p className="text-muted-foreground">
-        Your wedding workspace will appear here when organizer setup is ready.
-      </p>
-    </main>
+    <Overview
+      user={user}
+      initial={wedding}
+      status={await websiteStatus(user)}
+    />
   );
 }

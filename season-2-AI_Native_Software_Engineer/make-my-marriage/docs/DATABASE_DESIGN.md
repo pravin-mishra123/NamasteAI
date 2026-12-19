@@ -133,6 +133,9 @@ Single-use password recovery.
 ### 3.4 `weddings`
 Tenant root and shared settings.
 
+Wedding setup accepts a single location string in location.city. State and
+country are optional on weddings and retained for existing structured records.
+
 | Field | BSON / logical type | Requirement |
 |---|---|---|
 | name | string | R |

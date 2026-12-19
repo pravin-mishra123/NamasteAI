@@ -1,0 +1,308 @@
+.layout {
+  min-height: 100dvh;
+  background: #fbf9f6;
+  color: #242124;
+  font-size: 14px;
+  --display: "Playfair Display Variable", Georgia, serif;
+  --line: #dfd7d5;
+}
+.layout button:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+.layout button:focus-visible,
+.layout a:focus-visible {
+  outline: 3px solid #b38090;
+  outline-offset: 2px;
+}
+.brand {
+  font: 700 23px/1.1 var(--display);
+  white-space: nowrap;
+  letter-spacing: -0.04em;
+}
+.sidebarTitle {
+  font: 600 16px/1.6 var(--display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.main {
+  max-width: 1280px;
+  margin: auto;
+  padding: 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+.main h1 {
+  font: 500 36px/1.22 var(--display);
+  letter-spacing: -0.01em;
+}
+.hero,
+.card {
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 3px #32202b0b;
+  border-radius: 16px;
+  background: white;
+  min-width: 0;
+}
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+.cover {
+  height: 256px;
+  background:
+    linear-gradient(to top, #171310c9, #17131038, transparent),
+    url("/wedding-desktop.jpg") center 52% / cover;
+}
+.badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: absolute;
+  right: 20px;
+  top: 20px;
+  color: var(--primary);
+  background: #fffcfaef;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 8px 16px;
+  font-weight: 600;
+  box-shadow: 0 1px 4px #32192410;
+}
+.caption {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  color: white;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.caption h2 {
+  font: 500 52px/1.15 var(--display);
+  letter-spacing: -0.015em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.caption p > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.caption button:disabled {
+  opacity: 0.85;
+}
+.grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 24px;
+}
+.card {
+  padding: 24px;
+}
+.card h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 19px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.card svg {
+  color: var(--primary);
+  width: 20px;
+  flex-shrink: 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+.more {
+  display: none;
+}
+.saveError {
+  position: fixed;
+  z-index: 20;
+  inset: 4.5rem 1rem auto;
+  margin-inline: auto;
+  max-width: 32rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  color: var(--destructive);
+  background: white;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px #32202b22;
+}
+.saveError button {
+  cursor: pointer;
+  margin-left: auto;
+  min-width: 32px;
+  font-size: 22px;
+}
+.card :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+.card label {
+  font-weight: 500;
+  min-width: 0;
+}
+.card :is(input, textarea, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 6px;
+  font: inherit;
+  font-weight: 400;
+  padding: 10px 13px;
+  border: 1px solid #d9cece;
+  border-radius: 9px;
+  background: white;
+}
+.card :is(input, select) {
+  height: 44px;
+}
+.card :is(input, textarea, select):focus {
+  outline: 3px solid var(--secondary);
+  border-color: var(--primary);
+}
+.status {
+  margin-top: 16px;
+  display: grid;
+  gap: 10px;
+}
+.status p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f5f3f0;
+  padding: 9px 12px;
+  border-radius: 12px;
+}
+.status :is(span, strong) {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.status strong {
+  border-radius: 99px;
+  background: #f1e1d1;
+  padding: 3px 9px;
+  color: #735125;
+}
+@media (min-width: 1280px) {
+  .layout {
+    padding-left: 256px;
+  }
+}
+@media (max-width: 1023px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 639px) {
+  .main {
+    padding: 24px 16px;
+    gap: 24px;
+  }
+  .brand {
+    font-size: clamp(15px, 5vw, 22px);
+  }
+  .main h1 {
+    font-size: clamp(21px, 6vw, 28px);
+  }
+  .hero,
+  .card {
+    border-radius: 12px;
+  }
+  .card {
+    padding: 16px;
+  }
+  .card h3 {
+    font-size: 17px;
+  }
+  .cover {
+    height: 176px;
+    position: relative;
+    background: url("/wedding-mobile.jpg") center/cover;
+  }
+  .badge {
+    right: 12px;
+    top: 12px;
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+  .caption {
+    position: static;
+    display: block;
+    padding: 16px;
+    color: inherit;
+    font-size: 14px;
+  }
+  .caption p {
+    color: var(--muted-foreground);
+  }
+  .caption p > span {
+    white-space: normal;
+  }
+  .caption h2 {
+    font-size: 24px;
+    display: block;
+  }
+  .fields {
+    margin-top: 16px;
+    gap: 14px 12px;
+  }
+  .fields label:nth-child(n + 3),
+  .more {
+    grid-column: 1/-1;
+  }
+  .more {
+    display: block;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--primary);
+  }
+  .more:not([open]) ~ label:not(.city) {
+    display: none;
+  }
+  .card :is(input, select, textarea) {
+    font-size: 16px;
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 370px) {
+  .layout header {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .layout header > div:last-child {
+    gap: 6px;
+  }
+  .main {
+    padding-inline: 12px;
+  }
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .status p {
+    font-size: 12px;
+    padding: 8px;
+    gap: 4px;
+  }
+}

@@ -42,7 +42,9 @@ function Fields({ login }: { login: boolean }) {
     const result =
       "name" in values ? await signup(values) : await signIn(values);
     if (!result.error) {
-      finishAuthChange("/onboarding");
+      finishAuthChange(
+        result.data.data.weddingId ? "/dashboard" : "/onboarding",
+      );
       return;
     }
     const status = "status" in result.error ? result.error.status : null;

@@ -4,7 +4,9 @@ import { useEffect } from "react";
 
 const changeKey = "mmm:session-change";
 
-export function finishAuthChange(destination: "/login" | "/onboarding") {
+export function finishAuthChange(
+  destination: "/login" | "/onboarding" | "/dashboard",
+) {
   try {
     // Only notify other tabs. The HttpOnly cookie remains the source of identity.
     localStorage.setItem(changeKey, crypto.randomUUID());
@@ -14,7 +16,10 @@ export function finishAuthChange(destination: "/login" | "/onboarding") {
   window.location.replace(destination);
 }
 
-export function useSessionSync(accountId: string | null) {
+export function useSessionSync(
+  accountId: string | null,
+  weddingId: string | null = null,
+) {
   useEffect(() => {
     let pending: AbortController | undefined;
     async function check() {
@@ -33,8 +38,13 @@ export function useSessionSync(accountId: string | null) {
         }
         if (!response.ok) return;
         const { data } = await response.json();
-        if (!signal.aborted && data.id !== accountId) {
-          window.location.replace("/onboarding");
+        if (
+          !signal.aborted &&
+          (data.id !== accountId || data.weddingId !== weddingId)
+        ) {
+          window.location.replace(
+            data.weddingId ? "/dashboard" : "/onboarding",
+          );
         }
       } catch {
         // An interrupted request or a network failure does not imply logout.
@@ -60,5 +70,5 @@ export function useSessionSync(accountId: string | null) {
       window.removeEventListener("pageshow", onRestore);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [accountId]);
+  }, [accountId, weddingId]);
 }
