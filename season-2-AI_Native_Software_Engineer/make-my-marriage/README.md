@@ -3,9 +3,9 @@
 Make My Marriage is an India-first wedding planning application with one shared
 workspace per wedding and link-based access for guests.
 
-The scaffold contains the Next.js application shell. It renders three
-placeholders at `/`, `/login`, and `/dashboard`. The login and dashboard routes
-are public placeholders until the authentication milestone.
+See [Project status](docs/PROJECT_STATUS.md) for completed features and remaining
+work. The homepage, signup, login and logout are available. Wedding setup and
+the dashboard are placeholders.
 
 ## Local development
 
@@ -14,13 +14,26 @@ On Windows, use `npm.cmd` if PowerShell blocks the npm script shim.
 
 ```sh
 npm ci
-npm run dev
+npm run db:dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The scaffold builds without
-provider credentials. `.env.example` lists environment variables reserved for
-later milestones. Put local secrets in an ignored `.env.local` and configure
-isolated credentials for preview and production when those environments exist.
+The database command downloads MongoDB on first use and starts a single-node
+replica set on loopback only. Keep it running in a separate terminal. Its data
+persists in the ignored `.local-mongo/` directory. Use test accounts only.
+Alternatively, use a dedicated development Atlas connection string in
+`MONGODB_URI`. Set `DB_NAME="mmm-db"` in `.env.local`. This overrides the database
+in the URI for both the application and the index command. Restart the app after
+changing database settings. Existing data stays in its original database.
+
+Copy `.env.example` to `.env.local` if absent. Set `SESSION_SECRET` to the output
+of `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+Run `npm run dev` and open [signup](http://localhost:3000/signup) using the
+exact origin configured in `APP_URL`. Local requests share one signup rate limit.
+
+Development creates indexes automatically. Before serving production traffic,
+set `MONGODB_URI` and `DB_NAME` in the deployment shell and run `npm run db:indexes` to
+create the unique, expiry and lookup indexes. This command does not drop indexes.
+Use separate credentials, HTTPS origins and replica sets per environment.
 
 ## Checks
 
@@ -29,9 +42,11 @@ npm run format:check
 npm run lint
 npm run typecheck
 npm test
+npm run test:integration
 npm run build
 ```
 
+The integration suite launches a separate temporary MongoDB replica set.
 Run `npm start` to serve the production build locally.
 
 ## Project guidance

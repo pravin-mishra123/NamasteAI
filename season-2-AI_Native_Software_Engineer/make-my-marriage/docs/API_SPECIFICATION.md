@@ -4,7 +4,7 @@
 
 **Version 1.0 | 12 December 2026 | Engineering design baseline**
 
-Status: proposed implementation contract based on approved PRD, HLD and database design. No endpoints have been implemented or load-tested.
+Status: implementation contract based on the PRD, HLD and database design. See [project status](PROJECT_STATUS.md) for implemented endpoints.
 
 ## 1. Contract conventions
 
@@ -31,6 +31,13 @@ Each row gives method/path, access, success status, input and output. Named sche
 **POST /api/v1/auth/signup** — P · 201
 
 Create account and set session cookie. Input: object (name, email, password). Output: User.
+
+Signup decisions (2026-12-19). Trim names and normalize emails by trimming and
+lowercasing. Accept 15–128 Unicode code points for passwords, including spaces,
+without trimming or composition rules. Reject duplicate normalized emails with
+409 ACCOUNT_EXISTS. Create the user and session in one transaction, with no
+membership or role. Send new accounts to /onboarding. No signup verification
+or Google login. Invitation conflicts and recovery remain separate workflows.
 
 **POST /api/v1/auth/login** — P · 200
 

@@ -1,0 +1,125 @@
+.preview,
+.content {
+  padding-block: clamp(1rem, 10dvh - 3rem, 3rem);
+}
+
+.fields {
+  padding-block: clamp(0.75rem, 10dvh - 4rem, 2.5rem);
+}
+
+@media (max-height: 760px) {
+  .preview h2 {
+    font-size: 2.125rem;
+  }
+
+  .card {
+    margin-top: 1rem;
+    padding: 1rem;
+  }
+
+  .card p {
+    margin-block: 0.75rem;
+  }
+
+  .fields h1 {
+    font-size: clamp(1.6rem, 8vw, 2rem);
+  }
+
+  .fields > p {
+    margin-block: 0.5rem 1rem;
+  }
+
+  .fields > p:last-child {
+    margin-block: 1rem 0;
+  }
+
+  .fields form {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .fields form > * {
+    margin: 0;
+  }
+
+  .fields label {
+    margin-bottom: 0.25rem;
+  }
+
+  .fields form p {
+    margin-top: 0.25rem;
+  }
+
+  .fields input,
+  .fields button[type="submit"] {
+    height: 2.75rem;
+  }
+}
+
+@media (max-height: 660px) {
+  .preview > p,
+  .content > p,
+  .fields h1 + p {
+    display: none;
+  }
+
+  .fields h1 {
+    margin-bottom: 1rem;
+  }
+
+  .content {
+    justify-content: space-evenly;
+    padding-block: 0.5rem;
+  }
+}
+
+/* Use the extra width on landscape phones. Keep scrolling available when
+   zoom or the on-screen keyboard leaves less room than the controls need. */
+@media (max-height: 560px) and (min-width: 540px) {
+  .preview,
+  .content > div:first-child {
+    display: none;
+  }
+
+  .content {
+    grid-column: 1 / -1;
+    padding-inline: 1.5rem;
+  }
+
+  .content > a {
+    display: flex;
+  }
+
+  .fields {
+    max-width: 40rem;
+    padding-block: 0;
+  }
+
+  .fields h1 {
+    font-size: 1.5rem;
+    margin-bottom: 0.5rem;
+    text-align: center;
+  }
+
+  .fields > p:last-child {
+    margin-top: 0.5rem;
+  }
+
+  .fields form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .fields form > [role="alert"] {
+    grid-column: 1 / -1;
+  }
+
+  .fields button[type="submit"] {
+    grid-column: 1 / -1;
+  }
+
+  .fields form:has(input[name="name"]) > div + button[type="submit"] {
+    grid-column: 2;
+    margin-top: 1.5rem;
+  }
+}

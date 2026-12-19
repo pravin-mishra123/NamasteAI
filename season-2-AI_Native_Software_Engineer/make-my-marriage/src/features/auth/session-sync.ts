@@ -1,0 +1,64 @@
+"use client";
+
+import { useEffect } from "react";
+
+const changeKey = "mmm:session-change";
+
+export function finishAuthChange(destination: "/login" | "/onboarding") {
+  try {
+    // Only notify other tabs. The HttpOnly cookie remains the source of identity.
+    localStorage.setItem(changeKey, crypto.randomUUID());
+  } catch {
+    // Storage may be disabled. Tabs also check the session when restored.
+  }
+  window.location.replace(destination);
+}
+
+export function useSessionSync(accountId: string | null) {
+  useEffect(() => {
+    let pending: AbortController | undefined;
+    async function check() {
+      pending?.abort();
+      const controller = new AbortController();
+      pending = controller;
+      const { signal } = controller;
+      try {
+        const response = await fetch("/api/v1/auth/me", {
+          cache: "no-store",
+          signal,
+        });
+        if (response.status === 401) {
+          if (!signal.aborted && accountId) window.location.replace("/login");
+          return;
+        }
+        if (!response.ok) return;
+        const { data } = await response.json();
+        if (!signal.aborted && data.id !== accountId) {
+          window.location.replace("/onboarding");
+        }
+      } catch {
+        // An interrupted request or a network failure does not imply logout.
+      }
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key === changeKey) void check();
+    }
+    function onRestore(event: PageTransitionEvent) {
+      if (event.persisted) void check();
+    }
+    function onVisibility() {
+      if (!document.hidden) void check();
+    }
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pageshow", onRestore);
+    document.addEventListener("visibilitychange", onVisibility);
+    // A cached route may have been rendered before the latest cookie change.
+    void check();
+    return () => {
+      pending?.abort();
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pageshow", onRestore);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [accountId]);
+}

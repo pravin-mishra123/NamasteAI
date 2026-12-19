@@ -1,0 +1,51 @@
+import "server-only";
+import { createHmac } from "node:crypto";
+import { isIP } from "node:net";
+import { connectDatabase } from "@/server/database/connection";
+import { RateLimit } from "./rate-limit-model";
+export async function authLimit(headers: Headers, loginEmail?: string) {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 32)
+    throw new Error("Missing session configuration");
+  // Only trust platform-set IPs. Local development shares one bucket.
+  const ip =
+    process.env.VERCEL === "1"
+      ? headers.get("x-vercel-forwarded-for")?.split(",")[0].trim()
+      : null;
+  const address = ip && isIP(ip) ? ip : "local";
+  await connectDatabase();
+  await RateLimit.init();
+  const checkLimit = (scope: string, limit: number) =>
+    incrementWindow(
+      createHmac("sha256", secret).update(scope).digest("hex"),
+      limit,
+    );
+
+  if (!loginEmail) return checkLimit(`signup:${address}`, 5);
+
+  const ipRetry = await checkLimit(`login:ip:${address}`, 10);
+  if (ipRetry > 0) return ipRetry;
+  return checkLimit(`login:email:${loginEmail}`, 10);
+}
+async function incrementWindow(key: string, limit: number) {
+  const now = Date.now(),
+    windowMs = 15 * 60 * 1000;
+  const start = now - (now % windowMs);
+  const filter = { key, windowStart: new Date(start) };
+  const update = {
+    $inc: { count: 1 },
+    $setOnInsert: { expiresAt: new Date(start + windowMs + 60000) },
+  };
+
+  const increment = (upsert: boolean) =>
+    RateLimit.findOneAndUpdate(filter, update, {
+      upsert,
+      returnDocument: "after",
+    }).lean();
+  const counter = await increment(true).catch((error) => {
+    if (error.code === 11000) return increment(false);
+    throw error;
+  });
+  if (!counter) throw new Error("Counter unavailable");
+  return counter.count > limit ? Math.ceil((start + windowMs - now) / 1000) : 0;
+}
