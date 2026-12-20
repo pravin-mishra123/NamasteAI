@@ -6,7 +6,15 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Globe, MapPin, Link2, Shirt } from "lucide-react";
 import { finishAuthChange } from "@/features/auth/session-sync";
 import { useHydrated } from "@/features/wedding/use-hydrated";
-import { eventForm } from "./event-form";
+import { eventForm, editDefaults } from "./event-form";
+import {
+  eventTag,
+  type EventData,
+  type EventInput,
+} from "@/lib/contracts/events";
+import { Modal } from "./modal";
+import { notifyEvent } from "./success";
+import ui from "./manage.module.css";
 import { zoneLabel } from "./time";
 import styles from "./events.module.css";
 
@@ -48,7 +56,16 @@ const suggestions = [
   "Reception",
 ];
 type EventContext = Pick<WeddingData, "id" | "timezone" | "revision">;
-export function CreateEvent({ initial }: { initial: EventContext }) {
+export function CreateEvent({
+  initial,
+  event,
+}: {
+  initial: EventContext;
+  event?: EventData;
+}) {
+  const [conflict, setConflict] = useState(false);
+  const [leave, setLeave] = useState<string | null>(null);
+  const leaving = useRef(false);
   const [wedding, setWedding] = useState(initial);
   const { timezone } = wedding;
   const review = wedding.revision !== initial.revision;
@@ -58,22 +75,93 @@ export function CreateEvent({ initial }: { initial: EventContext }) {
   }, [review, wedding]);
   const attempt = useRef<{ body: string; key: string } | null>(null);
   const hydrated = useHydrated();
-  const schema = useMemo(() => eventForm(timezone), [timezone]);
+  const schema = useMemo(() => eventForm(timezone, event), [timezone, event]);
   const {
     control,
     register,
     setValue,
     setError,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm({
     resolver: zodResolver(schema),
     mode: "onTouched",
-    defaultValues: { end: "" },
+    defaultValues: event ? editDefaults(event, timezone) : { end: "" },
   });
+  useEffect(() => {
+    if (!event || !isDirty) return;
+    function unload(e: BeforeUnloadEvent) {
+      if (!leaving.current) e.preventDefault();
+    }
+    function link(e: MouseEvent) {
+      if (
+        e.defaultPrevented ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        !(e.target instanceof Element)
+      )
+        return;
+      const anchor = e.target.closest("a");
+      if (!anchor || anchor.target === "_blank") return;
+      e.preventDefault();
+      setLeave(anchor.href);
+    }
+    window.addEventListener("beforeunload", unload);
+    document.addEventListener("click", link, true);
+    return () => {
+      window.removeEventListener("beforeunload", unload);
+      document.removeEventListener("click", link, true);
+    };
+  }, [isDirty, event]);
   const name = useWatch({ control, name: "name" });
-  const submit = async (input: import("@/lib/contracts/events").EventInput) => {
+  const end = useWatch({ control, name: "end" });
+  const submit = async (input: EventInput) => {
     try {
+      if (event) {
+        if (!isDirty || conflict) return;
+        const result = await fetch("/api/v1/events/" + event.id, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "If-Match": eventTag(event, wedding.revision),
+          },
+          body: JSON.stringify({
+            ...input,
+            startsAt:
+              input.startsAt === event.startsAt ? undefined : input.startsAt,
+            endsAt:
+              input.endsAt === event.endsAt
+                ? undefined
+                : (input.endsAt ?? null),
+            dressCode: input.dressCode ?? null,
+            description: input.description ?? null,
+            location: {
+              ...input.location,
+              addressLine1: input.location.addressLine1 ?? null,
+              mapsUrl: input.location.mapsUrl ?? null,
+            },
+          }),
+        });
+        if (result.status === 401) {
+          leaving.current = true;
+          return finishAuthChange("/login");
+        }
+        if (result.status === 412 || result.status === 404) {
+          setConflict(true);
+          return;
+        }
+        if (!result.ok) {
+          setError("root", {
+            message: "Couldn’t save your changes. Please try again.",
+          });
+          return;
+        }
+        leaving.current = true;
+        notifyEvent("updated");
+        window.location.replace("/events/" + event.id);
+        return;
+      }
       const body = JSON.stringify(input);
       if (!attempt.current || attempt.current.body !== body) {
         attempt.current = { body, key: crypto.randomUUID() };
@@ -139,186 +227,244 @@ export function CreateEvent({ initial }: { initial: EventContext }) {
     }
   };
   return (
-    <form
-      method="post"
-      noValidate
-      className={styles.form}
-      onSubmit={(event) => handleSubmit(submit)(event)}
-    >
-      <fieldset disabled={isSubmitting}>
-        <section>
-          <h2>Event Details</h2>
-          <div>
-            <Field label="Event Name" error={errors.name?.message}>
-              <input
-                required
-                autoComplete="off"
-                maxLength={120}
-                {...register("name")}
-              />
-            </Field>
-            <div
-              className={styles.chips}
-              role="group"
-              aria-label="Event suggestions"
+    <>
+      {leave && (
+        <Modal
+          title="Discard changes?"
+          description="You have unsaved changes. If you leave now, your changes will be lost."
+          close={() => setLeave(null)}
+        >
+          <div className={ui.buttons}>
+            <button data-safe onClick={() => setLeave(null)}>
+              Keep Editing
+            </button>
+            <button
+              className={ui.danger}
+              onClick={() => {
+                leaving.current = true;
+                window.location.assign(leave);
+              }}
             >
-              {suggestions.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={name === value}
-                  onClick={() =>
-                    setValue("name", value, {
-                      shouldValidate: true,
-                      shouldDirty: true,
-                    })
-                  }
-                >
-                  {value}
-                </button>
-              ))}
+              Discard Changes
+            </button>
+          </div>
+        </Modal>
+      )}
+      {conflict && (
+        <div role="alert" className={ui.warning}>
+          This event or wedding was updated by another organizer. Reload the
+          latest details before saving your changes.{" "}
+          <button
+            onClick={() => {
+              leaving.current = true;
+              window.location.reload();
+            }}
+          >
+            Reload Event
+          </button>
+        </div>
+      )}
+      <form
+        method="post"
+        noValidate
+        className={styles.form}
+        onSubmit={(event) => handleSubmit(submit)(event)}
+      >
+        <fieldset disabled={isSubmitting}>
+          <section>
+            <h2>Event Details</h2>
+            <div>
+              <Field label="Event Name" error={errors.name?.message}>
+                <input
+                  required
+                  autoComplete="off"
+                  maxLength={120}
+                  {...register("name")}
+                />
+              </Field>
+              <div
+                className={styles.chips}
+                role="group"
+                aria-label="Event suggestions"
+              >
+                {suggestions.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={name === value}
+                    onClick={() =>
+                      setValue("name", value, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      })
+                    }
+                  >
+                    {value}
+                  </button>
+                ))}
+              </div>
+              <small>Choose a suggestion or enter your own event name.</small>
             </div>
-            <small>Choose a suggestion or enter your own event name.</small>
-          </div>
-          <Field label="Event Date" error={errors.date?.message}>
-            <input
-              type="date"
-              required
-              {...register("date", { deps: ["start", "end"] })}
-            />
-          </Field>
-          <div className={styles.pair}>
-            <Field label="Start Time" error={errors.start?.message}>
+            <Field label="Event Date" error={errors.date?.message}>
               <input
-                type="time"
+                type="date"
                 required
-                {...register("start", { deps: "end" })}
+                {...register("date", { deps: ["start", "end", "endDate"] })}
               />
             </Field>
-            <Field label="End Time" optional error={errors.end?.message}>
-              <input type="time" {...register("end")} />
-            </Field>
-          </div>
-          <p className={styles.zone}>
-            <Globe size={16} className="shrink-0" />
-            All times are in your wedding time zone: {zoneLabel(timezone)}.
-          </p>
-        </section>
-        <section>
-          <h2>Venue &amp; Location</h2>
-          <div className={styles.pair}>
-            <Field
-              label="Venue Name"
-              error={errors.location?.venueName?.message}
-            >
-              <input
-                required
-                maxLength={200}
-                {...register("location.venueName")}
-              />
-            </Field>
-            <Field
-              label="City / Location"
-              error={errors.location?.city?.message}
-            >
-              <span className={styles.icon}>
-                <MapPin />
+            <div className={styles.pair}>
+              <Field label="Start Time" error={errors.start?.message}>
+                <input
+                  type="time"
+                  required
+                  {...register("start", { deps: "end" })}
+                />
+              </Field>
+              <Field label="End Time" optional error={errors.end?.message}>
+                <input type="time" {...register("end", { deps: "endDate" })} />
+              </Field>
+            </div>
+            {event && end && (
+              <Field
+                label="End Date"
+                optional
+                error={errors.endDate?.message}
+                hint="Leave blank if the event ends on the same day."
+              >
+                <input type="date" {...register("endDate", { deps: "end" })} />
+              </Field>
+            )}
+            <p className={styles.zone}>
+              <Globe size={16} className="shrink-0" />
+              All times are in your wedding time zone: {zoneLabel(timezone)}.
+            </p>
+          </section>
+          <section>
+            <h2>Venue &amp; Location</h2>
+            <div className={styles.pair}>
+              <Field
+                label="Venue Name"
+                error={errors.location?.venueName?.message}
+              >
                 <input
                   required
                   maxLength={200}
-                  {...register("location.city")}
+                  {...register("location.venueName")}
+                />
+              </Field>
+              <Field
+                label="City / Location"
+                error={errors.location?.city?.message}
+              >
+                <span className={styles.icon}>
+                  <MapPin />
+                  <input
+                    required
+                    maxLength={200}
+                    {...register("location.city")}
+                  />
+                </span>
+              </Field>
+            </div>
+            <Field
+              label="Address"
+              optional
+              error={errors.location?.addressLine1?.message}
+            >
+              <textarea
+                rows={2}
+                maxLength={500}
+                {...register("location.addressLine1")}
+              />
+            </Field>
+            <Field
+              label="Google Maps Link"
+              optional
+              hint="Paste a Google Maps link to help guests find the venue."
+              error={errors.location?.mapsUrl?.message}
+            >
+              <span className={styles.icon}>
+                <Link2 />
+                <input
+                  type="url"
+                  maxLength={2048}
+                  {...register("location.mapsUrl")}
                 />
               </span>
             </Field>
-          </div>
-          <Field
-            label="Address"
-            optional
-            error={errors.location?.addressLine1?.message}
-          >
-            <textarea
-              rows={2}
-              maxLength={500}
-              {...register("location.addressLine1")}
-            />
-          </Field>
-          <Field
-            label="Google Maps Link"
-            optional
-            hint="Paste a Google Maps link to help guests find the venue."
-            error={errors.location?.mapsUrl?.message}
-          >
-            <span className={styles.icon}>
-              <Link2 />
-              <input
-                type="url"
-                maxLength={2048}
-                {...register("location.mapsUrl")}
+          </section>
+          <section>
+            <h2>Additional Details</h2>
+            <Field
+              label="Dress Code"
+              optional
+              error={errors.dressCode?.message}
+            >
+              <span className={styles.icon}>
+                <Shirt />
+                <input
+                  placeholder="e.g. Traditional Indian, Pastel Shades"
+                  maxLength={200}
+                  {...register("dressCode")}
+                />
+              </span>
+            </Field>
+            <Field
+              label="Event Description"
+              optional
+              error={errors.description?.message}
+            >
+              <textarea
+                rows={4}
+                placeholder="Share a few details about this celebration..."
+                maxLength={2000}
+                {...register("description")}
               />
-            </span>
-          </Field>
-        </section>
-        <section>
-          <h2>Additional Details</h2>
-          <Field label="Dress Code" optional error={errors.dressCode?.message}>
-            <span className={styles.icon}>
-              <Shirt />
-              <input
-                placeholder="e.g. Traditional Indian, Pastel Shades"
-                maxLength={200}
-                {...register("dressCode")}
-              />
-            </span>
-          </Field>
-          <Field
-            label="Event Description"
-            optional
-            error={errors.description?.message}
+            </Field>
+          </section>
+        </fieldset>
+        {review && (
+          <p
+            ref={reviewNote}
+            tabIndex={-1}
+            role="alert"
+            className="mt-4 scroll-mt-24 rounded-lg bg-secondary p-4 text-primary"
           >
-            <textarea
-              rows={4}
-              placeholder="Share a few details about this celebration..."
-              maxLength={2000}
-              {...register("description")}
-            />
-          </Field>
-        </section>
-      </fieldset>
-      {review && (
-        <p
-          ref={reviewNote}
-          tabIndex={-1}
-          role="alert"
-          className="mt-4 scroll-mt-24 rounded-lg bg-secondary p-4 text-primary"
-        >
-          Wedding details changed. Review the date and times in{" "}
-          {zoneLabel(timezone)} before confirming.
-        </p>
-      )}
-      {errors.root && (
-        <p role="alert" className="mt-4 text-destructive">
-          {errors.root.message}
-        </p>
-      )}
-      <div className="mt-6 flex items-center justify-end gap-3 border-t pt-6">
-        <a
-          href="/events"
-          className="rounded-lg border px-5 py-3 font-medium hover:bg-muted"
-        >
-          Cancel
-        </a>
-        <button
-          type="submit"
-          disabled={!hydrated || isSubmitting}
-          className={styles.primary}
-        >
-          {isSubmitting
-            ? "Creating…"
-            : review
-              ? "Confirm and create event"
-              : "Create Event"}
-        </button>
-      </div>
-    </form>
+            Wedding details changed. Review the date and times in{" "}
+            {zoneLabel(timezone)} before confirming.
+          </p>
+        )}
+        {errors.root && (
+          <p role="alert" className={ui.warning}>
+            {errors.root.message}
+          </p>
+        )}
+        <div className="mt-6 flex items-center justify-end gap-3 border-t pt-6">
+          <a
+            href={event ? "/events/" + event.id : "/events"}
+            className="rounded-lg border px-5 py-3 font-medium hover:bg-muted"
+          >
+            Cancel
+          </a>
+          <button
+            type="submit"
+            disabled={
+              !hydrated || isSubmitting || (!!event && (!isDirty || conflict))
+            }
+            className={styles.primary}
+          >
+            {event
+              ? isSubmitting
+                ? "Saving changes…"
+                : "Save Changes"
+              : isSubmitting
+                ? "Creating…"
+                : review
+                  ? "Confirm and create event"
+                  : "Create Event"}
+          </button>
+        </div>
+      </form>
+    </>
   );
 }

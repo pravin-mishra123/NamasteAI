@@ -21,7 +21,7 @@ async function handle(request: Request) {
       );
       if (!params.success)
         return fail(400, "VALIDATION_ERROR", "Invalid pagination.");
-      const result = await listEvents(wedding.id, params.data);
+      const result = await listEvents(wedding, params.data);
       return list(result.data, result.pagination);
     }
     if (

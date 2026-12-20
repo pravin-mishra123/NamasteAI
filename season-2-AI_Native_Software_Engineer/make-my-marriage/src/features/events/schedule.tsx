@@ -1,24 +1,38 @@
+import Link from "next/link";
 import Image from "next/image";
-import { Clock, MapPin, Shirt, Plus, Globe } from "lucide-react";
+import {
+  Clock,
+  MapPin,
+  Shirt,
+  Plus,
+  Globe,
+  SearchX,
+  CircleCheck,
+  CircleX,
+} from "lucide-react";
 import type { EventData } from "@/lib/contracts/events";
 import { zoneLabel } from "./time";
 import { EventSuccess } from "./success";
 import styles from "./events.module.css";
 
-const labels = {
-  UPCOMING: "Upcoming",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-};
+import { EventActions } from "./actions";
+import { Filters } from "./filters";
+import { eventUrl, statusLabels } from "./time";
 type Props = {
   events: EventData[];
   pagination: { page: number; total: number; totalPages: number };
   timezone: string;
+  revision: number;
+  query: string;
+  status: string;
 };
 export function Schedule({
   events,
   pagination: { page, total, totalPages },
   timezone,
+  revision,
+  query,
+  status,
 }: Props) {
   const format = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-GB", { ...options, timeZone: timezone });
@@ -39,14 +53,14 @@ export function Schedule({
             Plan and coordinate every ceremony, venue, and schedule.
           </p>
         </div>
-        {total > 0 && (
-          <a href="/events/new" className={styles.primary}>
+        {(total > 0 || query || status) && (
+          <Link href="/events/new" className={styles.primary}>
             <Plus size={18} />
             Add Event
-          </a>
+          </Link>
         )}
       </div>
-      {!total ? (
+      {!total && !query && !status ? (
         <section className={styles.empty}>
           <Image
             src="/events-calendar.jpg"
@@ -61,40 +75,73 @@ export function Schedule({
             From Mehendi to Reception, bring your wedding celebrations together
             in one beautiful schedule.
           </p>
-          <a className={styles.primary} href="/events/new">
+          <Link className={styles.primary} href="/events/new">
             <Plus size={18} />
             Create Your First Event
-          </a>
+          </Link>
           <p className="mt-4 text-xs text-muted-foreground">
             You can add more events anytime.
           </p>
         </section>
       ) : (
         <>
+          <Filters query={query} status={status} />
           <div className={styles.summary}>
             <strong>
-              {total} {total === 1 ? "event" : "events"} scheduled
+              Showing {events.length} of {total}{" "}
+              {total === 1 ? "event" : "events"}
             </strong>
             <span className="flex items-center gap-2 text-muted-foreground">
               <Globe size={15} />
               All times are in {zoneLabel(timezone)}
             </span>
           </div>
+          {!total && (
+            <section className={styles.empty}>
+              <SearchX size={42} className="mb-4 text-primary" />
+              <h2>No events found</h2>
+              <p className="my-3 text-muted-foreground">
+                Try a different search or clear your filters.
+              </p>
+              <button
+                form="reset-event-filters"
+                type="submit"
+                className={styles.primary}
+              >
+                Clear filters
+              </button>
+            </section>
+          )}
           <section aria-label="Wedding events list" className="grid gap-4">
             {events.map((event) => {
               const start = new Date(event.startsAt),
                 end = event.endsAt ? new Date(event.endsAt) : null;
               const { location } = event;
+              const detailsUrl = eventUrl(query, status, page, event.id);
               return (
                 <article className={styles.card} key={event.id}>
                   <div className={styles.date} aria-hidden="true">
                     {month.format(start)}
                     <b>{day.format(start)}</b>
                   </div>
-                  <h2>{event.name}</h2>
+                  <h2>
+                    <Link href={detailsUrl}>{event.name}</Link>
+                  </h2>
                   <span className={styles.badge} data-status={event.status}>
-                    {labels[event.status]}
+                    {event.status === "COMPLETED" && <CircleCheck size={14} />}
+                    {event.status === "CANCELLED" && <CircleX size={14} />}
+                    {statusLabels[event.status]}
                   </span>
+                  <Link className={styles.view} href={detailsUrl}>
+                    View Details
+                  </Link>
+                  <div className={styles.options}>
+                    <EventActions
+                      event={event}
+                      revision={revision}
+                      timezone={timezone}
+                    />
+                  </div>
                   <div className={styles.details}>
                     <div className={styles.meta}>
                       <span>
@@ -144,7 +191,7 @@ export function Schedule({
                       )}
                     </div>
                     {event.description && (
-                      <p className="mt-2 text-[13px] whitespace-pre-line">
+                      <p className="mt-2 line-clamp-2 text-[13px]">
                         {event.description}
                       </p>
                     )}
@@ -161,7 +208,7 @@ export function Schedule({
               {page > 1 && (
                 <a
                   className="text-primary underline"
-                  href={"/events?page=" + (page - 1)}
+                  href={eventUrl(query, status, page - 1)}
                 >
                   Previous
                 </a>
@@ -170,7 +217,7 @@ export function Schedule({
               {page < totalPages && (
                 <a
                   className="text-primary underline"
-                  href={"/events?page=" + (page + 1)}
+                  href={eventUrl(query, status, page + 1)}
                 >
                   Next
                 </a>

@@ -232,6 +232,13 @@ and event in one transaction. A partial unique index on weddingId and
 idempotencyKey covers string keys so older events remain valid. The transaction
 increments weddings.eventSequence under the active wedding revision to
 serialize creation with timezone changes without changing the wedding edit tag.
+
+Phase 2 uses the event version (__v) for optimistic writes. Completion is
+calculated when reading. Cancelled records remain in the schedule. Deletion
+checks scoped references and removes the unlinked event in one transaction.
+Only a wedding-scoped hash of the retired creation key remains in
+deletedEventKeys to prevent late retries recreating it. Future linked-record
+writes must serialize on the same wedding document and verify event eligibility.
 Ceremony schedule.
 
 | Field | BSON / logical type | Requirement |

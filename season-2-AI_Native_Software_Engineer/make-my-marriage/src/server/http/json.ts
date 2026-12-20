@@ -8,6 +8,7 @@ export function responses() {
     "X-Request-Id": requestId,
   };
   return {
+    noContent: () => new NextResponse(null, { status: 204, headers }),
     list: (
       data: unknown[],
       pagination: {

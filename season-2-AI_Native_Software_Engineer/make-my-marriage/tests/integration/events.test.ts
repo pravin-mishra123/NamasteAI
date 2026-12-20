@@ -1,3 +1,9 @@
+import {
+  GET as readEvent,
+  PATCH,
+  DELETE,
+} from "@/app/api/v1/events/[id]/route";
+import { eventTag } from "@/lib/contracts/events";
 import { beforeAll, afterAll, expect, test, vi } from "vitest";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
@@ -170,3 +176,96 @@ test("a timezone edit blocks a new write but allows a committed request to repla
   );
   expect(await countEvents(id)).toBe(2);
 }, 30000);
+function item(
+  id: string,
+  match = "",
+  changes?: object | null,
+  source = origin,
+) {
+  const route =
+    changes === undefined ? readEvent : changes === null ? DELETE : PATCH;
+  return route(
+    new Request(url + "/" + id, {
+      method:
+        changes === undefined ? "GET" : changes === null ? "DELETE" : "PATCH",
+      headers: {
+        origin: source,
+        "If-Match": match,
+        "Content-Type": "application/json",
+      },
+      body: changes ? JSON.stringify(changes) : undefined,
+    }),
+    { params: Promise.resolve({ id }) },
+  );
+}
+test("event edits enforce ownership, time ordering and concurrent revisions", async () => {
+  const first = await organizer("edit@example.com");
+  const { data } = await (await add({ description: "Note" })).json();
+  const match = eventTag(data, 0);
+  expect((await item(data.id, "", { name: "Test" })).status).toBe(428);
+  expect(
+    (await item(data.id, match, null, "https://other.example")).status,
+  ).toBe(403);
+  expect((await item(data.id, match, { endsAt: input.startsAt })).status).toBe(
+    422,
+  );
+  expect((await item(data.id, match, { published: true })).status).toBe(400);
+  const edits = await Promise.all(
+    ["One", "Two"].map((name) =>
+      item(data.id, match, { name, location: { city: "Delhi" } }),
+    ),
+  );
+  expect(edits.map((r) => r.status).sort()).toEqual([200, 412]);
+  const saved = (await (await item(data.id)).json()).data;
+  expect(saved).toMatchObject({
+    revision: 1,
+    description: "Note",
+    location: { venueName: "Garden", city: "Delhi" },
+  });
+  expect((await item(data.id, match, null)).status).toBe(412);
+  const cleared = await item(data.id, eventTag(saved, 0), {
+    description: null,
+  });
+  expect((await cleared.json()).data).not.toHaveProperty("description");
+  await organizer("other-edit@example.com");
+  expect((await item(data.id)).status).toBe(404);
+  expect((await item(data.id, match, null)).status).toBe(404);
+  token = first.token;
+  expect((await item(data.id)).status).toBe(200);
+});
+test("literal search, computed completion, cancellation and deletion with scoped links", async () => {
+  const user = await organizer("manage@example.com");
+  const key = crypto.randomUUID();
+  const { data } = await (
+    await add({ name: "Music [Live]" }, origin, key)
+  ).json();
+  await add({ startsAt: "2020-01-01T10:00:00Z" });
+  expect((await (await list("?q=%5Blive%5D")).json()).data).toHaveLength(1);
+  expect(
+    (await (await list("?status=COMPLETED&q=garden")).json()).data,
+  ).toHaveLength(1);
+  expect((await (await list("?status=UPCOMING")).json()).data).toHaveLength(1);
+  const eventId = new mongoose.Types.ObjectId(data.id);
+  const weddingId = new mongoose.Types.ObjectId(user.id);
+  const tasks = mongoose.connection.collection("tasks");
+  await tasks.insertMany([
+    { weddingId, eventId },
+    { weddingId: new mongoose.Types.ObjectId(), eventId },
+  ]);
+  const match = eventTag(data, 0);
+  const blocked = await item(data.id, match, null);
+  expect(blocked.status).toBe(409);
+  expect((await blocked.json()).error.details).toEqual([
+    { field: "tasks", message: "1" },
+  ]);
+  const cancelled = (
+    await (await item(data.id, match, { status: "CANCELLED" })).json()
+  ).data;
+  expect(cancelled).toMatchObject({ status: "CANCELLED", published: false });
+  expect((await (await list("?status=CANCELLED")).json()).data).toHaveLength(1);
+  expect((await (await list("?status=UPCOMING")).json()).data).toHaveLength(0);
+  await tasks.deleteOne({ weddingId, eventId });
+  expect((await item(data.id, eventTag(cancelled, 0), null)).status).toBe(204);
+  expect((await item(data.id)).status).toBe(404);
+  expect((await add({ name: "Music [Live]" }, origin, key)).status).toBe(409);
+});

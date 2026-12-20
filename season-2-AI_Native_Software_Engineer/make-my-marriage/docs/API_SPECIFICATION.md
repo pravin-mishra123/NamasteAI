@@ -135,7 +135,10 @@ Remove manager and revoke access. Input: none. Output: no body.
 
 **GET /api/v1/events** — O · 200
 
-List event records. Input: none. Output: array of Event. Pagination: page.
+List event records. Optional q matches literal name or venue text, ignoring
+case. Optional status accepts UPCOMING, COMPLETED or CANCELLED. Pagination
+counts matching records. Completion follows the end instant or, without
+an end time, the next midnight in the wedding time zone. Cancellation wins.
 
 **POST /api/v1/events** — O · 201 *
 
@@ -157,15 +160,21 @@ statuses. Overview counts all events. Editing and cancellation follow later.
 
 **GET /api/v1/events/{id}** — O · 200
 
-Get event. Input: none. Output: Event.
+Get event. Input: none. Output: Event including revision. For PATCH and DELETE
+send If-Match with the quoted event ID, event revision and wedding revision
+joined by hyphens. Missing or stale preconditions return 428 or 412.
 
 **PATCH /api/v1/events/{id}** — O · 200
 
-Update allowed fields. Input: EventPatch. Output: Event.
+Update allowed fields. Input: EventPatch. Output: Event. Phase 2 accepts
+the creation fields, merging supplied location fields. Null clears optional
+end, address, map link, dress code or description. Send status CANCELLED
+alone to cancel and unpublish. Editing a cancelled event does not restore it.
 
 **DELETE /api/v1/events/{id}** — O · 204
 
-Delete or archive according to dependency rules. Input: none. Output: no body.
+Delete only when unlinked. Return 409 EVENT_LINKED with scoped dependency
+counts otherwise. Input: none. Output: no body.
 
 ### 06 Tasks
 

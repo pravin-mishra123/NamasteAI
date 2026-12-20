@@ -1,6 +1,16 @@
 import { test, expect } from "vitest";
-import { eventForm } from "@/features/events/event-form";
+import { eventForm, editDefaults } from "@/features/events/event-form";
 import { eventCreate } from "@/lib/contracts/events";
+import { eventUrl } from "@/features/events/time";
+
+test("schedule and detail links share the same encoded browsing context", () => {
+  const filters = ["Music & Dance", "UPCOMING", 2] as const;
+  const search = "?q=Music+%26+Dance&status=UPCOMING&page=2";
+  expect(eventUrl(...filters, "abc")).toBe("/events/abc" + search);
+  expect(eventUrl(...filters)).toBe("/events" + search);
+  expect(eventUrl("", "", 1, "abc")).toBe("/events/abc");
+  expect(eventUrl("", "")).toBe("/events");
+});
 
 const input = {
   name: " Haldi ",
@@ -9,6 +19,57 @@ const input = {
   end: "",
   location: { venueName: "Garden", city: "Jaipur" },
 };
+const overnight = {
+  id: "event",
+  revision: 0,
+  published: false,
+  status: "UPCOMING" as const,
+  name: "Reception",
+  location: { ...input.location, addressLine1: undefined, mapsUrl: undefined },
+  dressCode: undefined,
+  description: undefined,
+  startsAt: "2028-02-12T18:00:45.123Z",
+  endsAt: "2028-02-12T19:00:04.567Z",
+};
+test("editing an overnight event preserves each unchanged instant independently", () => {
+  const zone = "Asia/Kolkata";
+  const form = eventForm(zone, overnight);
+  const defaults = editDefaults(overnight, zone);
+  expect(defaults).toMatchObject({
+    date: "2028-02-12",
+    start: "23:30",
+    endDate: "2028-02-13",
+    end: "00:30",
+  });
+  expect(form.parse({ ...defaults, description: "New note" })).toMatchObject({
+    startsAt: overnight.startsAt,
+    endsAt: overnight.endsAt,
+  });
+  expect(form.parse({ ...defaults, end: "01:30" })).toMatchObject({
+    startsAt: overnight.startsAt,
+    endsAt: "2028-02-12T20:00:00.000Z",
+  });
+  expect(form.parse({ ...defaults, start: "22:30" }).endsAt).toBe(
+    overnight.endsAt,
+  );
+  expect(form.parse({ ...defaults, end: "" }).endsAt).toBeUndefined();
+  expect(form.safeParse({ ...defaults, endDate: "" }).success).toBe(false);
+  expect(form.safeParse({ ...defaults, endDate: "2028-02-11" }).success).toBe(
+    false,
+  );
+});
+test("unchanged instants within the repeated DST hour need no disambiguation", () => {
+  const event = {
+    ...overnight,
+    startsAt: "2027-11-07T05:45:31.000Z",
+    endsAt: "2027-11-07T06:15:32.000Z",
+  };
+  const zone = "America/New_York";
+  const defaults = editDefaults(event, zone);
+  expect(
+    eventForm(zone, event).parse({ ...defaults, name: "Changed" }),
+  ).toMatchObject({ startsAt: event.startsAt, endsAt: event.endsAt });
+});
 test("local times convert to UTC across midnight and optional end times stay empty", () => {
   const result = eventForm("Asia/Kolkata").parse(input);
   expect(result.name).toBe("Haldi");

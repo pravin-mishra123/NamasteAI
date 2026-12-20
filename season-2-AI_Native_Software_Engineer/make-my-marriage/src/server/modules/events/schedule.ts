@@ -4,10 +4,22 @@ import mongoose, { type Types } from "mongoose";
 import { Wedding } from "@/server/modules/wedding/models";
 import { weddingTag, type WeddingData } from "@/lib/contracts/wedding";
 import type { PublicUser } from "@/lib/contracts/auth";
-import type { EventData, EventInput } from "@/lib/contracts/events";
+import { Temporal } from "@js-temporal/polyfill";
+import type { EventData, EventInput, EventQuery } from "@/lib/contracts/events";
 import { WeddingEvent, type EventRecord } from "./model";
 
-function publicEvent(record: EventRecord & { _id: Types.ObjectId }): EventData {
+function clock(timezone: string) {
+  const now = new Date();
+  const today = Temporal.Instant.fromEpochMilliseconds(now.getTime())
+    .toZonedDateTimeISO(timezone)
+    .startOfDay();
+  return { now, midnight: new Date(today.epochMilliseconds) };
+}
+export function publicEvent(
+  record: EventRecord & { _id: Types.ObjectId; __v: number },
+  timezone: string,
+  at = clock(timezone),
+): EventData {
   const {
     name,
     startsAt,
@@ -20,6 +32,7 @@ function publicEvent(record: EventRecord & { _id: Types.ObjectId }): EventData {
   } = record;
   if (!location) throw new Error("Missing event location");
   return {
+    revision: record.__v,
     id: record._id.toString(),
     name,
     startsAt: startsAt.toISOString(),
@@ -32,7 +45,13 @@ function publicEvent(record: EventRecord & { _id: Types.ObjectId }): EventData {
     },
     dressCode: dressCode ?? undefined,
     description: description ?? undefined,
-    status,
+    status:
+      status === "CANCELLED"
+        ? "CANCELLED"
+        : status === "COMPLETED" ||
+            (endsAt ? endsAt <= at.now : startsAt < at.midnight)
+          ? "COMPLETED"
+          : "UPCOMING",
     published,
   };
 }
@@ -40,21 +59,57 @@ export function countEvents(weddingId: string) {
   return WeddingEvent.countDocuments({ weddingId }).exec();
 }
 export async function listEvents(
-  weddingId: string,
-  { page, limit }: { page: number; limit: number },
+  wedding: WeddingData,
+  { page, limit, q, status }: EventQuery,
 ) {
+  const at = clock(wedding.timezone);
+  const query = { weddingId: wedding.id };
+  const search = q
+    ? new RegExp(q.replace(/[.*+?^{}$()|[\]\\]/g, "\\$&"), "i")
+    : null;
+  const completed = {
+    $or: [
+      { status: "COMPLETED" as const },
+      { endsAt: { $lte: at.now } },
+      { endsAt: null, startsAt: { $lt: at.midnight } },
+    ],
+  };
+  const filter = {
+    ...query,
+    ...(search
+      ? { $or: [{ name: search }, { "location.venueName": search }] }
+      : {}),
+    ...(status === "CANCELLED"
+      ? { status }
+      : status === "COMPLETED"
+        ? { status: { $ne: "CANCELLED" as const }, $and: [completed] }
+        : status === "UPCOMING"
+          ? { status: "UPCOMING" as const, $nor: [completed] }
+          : {}),
+  };
   const [records, total] = await Promise.all([
-    WeddingEvent.find({ weddingId })
+    WeddingEvent.find(filter)
       .sort({ startsAt: 1, _id: 1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
-    countEvents(weddingId),
+    WeddingEvent.countDocuments(filter),
   ]);
   return {
-    data: records.map(publicEvent),
+    data: records.map((record) => publicEvent(record, wedding.timezone, at)),
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
+}
+export function retiredKeys() {
+  return mongoose.connection.collection<{
+    _id: string;
+    weddingId: Types.ObjectId;
+  }>("deletedEventKeys");
+}
+export function retiredKey(weddingId: string, key: string) {
+  return createHash("sha256")
+    .update(weddingId + ":" + key)
+    .digest("hex");
 }
 export async function createEvent(
   user: PublicUser,
@@ -87,12 +142,22 @@ export async function createEvent(
       record.requestHash !== requestHash
     )
       return "conflict" as const;
-    return publicEvent(record);
+    return publicEvent(record, wedding.timezone);
   }
   try {
     return await mongoose.connection.transaction(async (session) => {
       const previous = await lookup().session(session);
       if (previous) return replay(previous);
+      if (
+        await retiredKeys().findOne(
+          {
+            _id: retiredKey(weddingId, idempotencyKey),
+            weddingId: new mongoose.Types.ObjectId(weddingId),
+          },
+          { session },
+        )
+      )
+        return "conflict" as const;
       if (tag !== weddingTag(wedding)) return "stale" as const;
       // A read alone would allow a simultaneous timezone edit under snapshot isolation.
       const claim = await Wedding.updateOne(
@@ -108,7 +173,7 @@ export async function createEvent(
         requestHash,
         createdBy: { userId: user.id, displayName: user.name },
       }).save({ session });
-      return publicEvent(event.toObject());
+      return publicEvent(event.toObject(), wedding.timezone);
     });
   } catch (error) {
     if (

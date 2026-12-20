@@ -1,11 +1,12 @@
 # Make My Marriage project status
 
-Last updated 2026-12-20
+Last updated 2026-12-21
 
 ## Current status
 
 Wedding creation, onboarding, the organizer overview (Phase 1) and wedding
-events (Phase 1) are complete. Both event creation review findings are resolved.
+events (Phases 1 and 2) are complete. The Phase 2 review and QA findings
+have been fixed and verified.
 Retries reuse the original event, and changes to wedding settings require
 organizers to review the time zone before saving a new event.
 
@@ -15,8 +16,10 @@ Organizers can [log in](http://localhost:3000/login), complete
 details and welcome note on the [organizer overview](http://localhost:3000/dashboard).
 The countdown uses the saved wedding time zone.
 Organizers can [create events](http://localhost:3000/events/new) and view the
-[schedule](http://localhost:3000/events). The overview links to the schedule
-and displays the total number of events.
+[schedule](http://localhost:3000/events). They can search by event or venue,
+filter by status, view details, edit, cancel and delete unlinked events.
+Back to Events restores the search, status filter and page number.
+The overview links to the schedule and displays the total number of events.
 Login, logout and wedding creation update other open tabs. The homepage workspace
 remains a demo. Invitations, publishing and dashboard metrics are pending.
 
@@ -165,3 +168,31 @@ remains a demo. Invitations, publishing and dashboard metrics are pending.
   Formatting, lint, type checks, 19 unit tests, ten integration tests and the
   production build passed. Run the documented production index setup before
   deployment to install the partial unique index for event submissions.
+
+### 2026-12-21 — Wedding events · Phase 2 complete
+
+- Implemented the four Stitch design groups covering the schedule, event
+  details, editing and confirmation dialogs across desktop, tablet and mobile.
+- Added wedding-scoped event reads, edits, cancellation and deletion at
+  /api/v1/events/[id]. Writes check both event and wedding revisions.
+  Unsaved edits prompt for confirmation when following a link.
+- Events complete at their end time or at the next local midnight when no
+  end time is supplied. Cancellation unpublishes the event and retains its
+  history. Linked records block deletion and the dialog displays counts.
+  A delayed creation retry cannot recreate a deleted event.
+- Verified the schedule, details, edit form and confirmation layout in Chrome
+  at 320, 390, 768 and 1440 pixels. Tested mobile search, clearing filters,
+  status filtering, unsaved edits, successful saves, conflicting edits,
+  cancellation, deletion and a seeded task blocking deletion.
+- The edit form supports an explicit end date for overnight events. Unchanged
+  timestamps retain their original precision, including during repeated
+  daylight saving hours.
+- Verified in Chrome that changing or clearing filters cancels pending searches
+  on a slow connection. Both event links preserve the filtered page when
+  returning from details, even after refreshing the details page.
+- Formatting, lint, type checks, 22 unit tests, 12 integration tests and the
+  production build passed. Integration tests used disposable local MongoDB
+  replica sets.
+- Calendar view, duplication, publishing, coordinator assignment, cover
+  uploads and guest attendance workflows remain outside this phase.
+  Future modules must check event eligibility when linking records.

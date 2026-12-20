@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { EventFrame, eventWorkspace } from "@/features/events/frame";
 import { CreateEvent } from "@/features/events/create-event";
 import { ArrowLeft } from "lucide-react";
@@ -10,13 +11,13 @@ export default async function NewEvent() {
   return (
     <EventFrame user={user} wedding={wedding}>
       <div className="mx-auto max-w-3xl">
-        <a
+        <Link
           className="mb-5 inline-flex items-center gap-2 font-medium text-primary hover:underline"
           href="/events"
         >
           <ArrowLeft size={16} />
           Back to Events
-        </a>
+        </Link>
         <h1>Create Event</h1>
         <p className="mt-1 mb-6 text-muted-foreground">
           Add a ceremony or celebration to your wedding schedule.

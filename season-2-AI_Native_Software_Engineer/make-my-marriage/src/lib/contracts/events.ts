@@ -69,6 +69,7 @@ export const eventCreate = z
 export type EventInput = z.output<typeof eventCreate>;
 export type EventData = EventInput & {
   id: string;
+  revision: number;
   status: "UPCOMING" | "COMPLETED" | "CANCELLED";
   published: boolean;
 };
@@ -77,6 +78,38 @@ const positive = z
   .regex(/^[1-9]\d*$/)
   .transform(Number);
 export const eventQuery = z.strictObject({
+  q: z.string().trim().max(200).optional(),
+  status: z.enum(["UPCOMING", "COMPLETED", "CANCELLED"]).optional(),
   page: positive.pipe(z.number().max(1000000)).default(1),
   limit: positive.pipe(z.number().max(100)).default(20),
 });
+export type EventQuery = z.output<typeof eventQuery>;
+export function eventTag(
+  event: Pick<EventData, "id" | "revision">,
+  weddingRevision: number,
+) {
+  return '"' + event.id + "-" + event.revision + "-" + weddingRevision + '"';
+}
+const location = eventFields.location.shape;
+export const eventPatch = z.union([
+  z.strictObject({ status: z.literal("CANCELLED") }),
+  z
+    .strictObject({
+      name: eventFields.name,
+      startsAt: instant,
+      endsAt: instant.nullable(),
+      description: eventFields.description.nullable(),
+      dressCode: eventFields.dressCode.nullable(),
+      location: z
+        .strictObject({
+          ...location,
+          addressLine1: location.addressLine1.nullable(),
+          mapsUrl: location.mapsUrl.nullable(),
+        })
+        .partial()
+        .refine((v) => Object.keys(v).length > 0),
+    })
+    .partial()
+    .refine((v) => Object.keys(v).length > 0),
+]);
+export type EventPatch = z.output<typeof eventPatch>;

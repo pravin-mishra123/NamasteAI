@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import "@fontsource-variable/playfair-display";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -438,13 +439,13 @@ export function Overview({ user, initial, status, eventCount }: Props) {
                   <CalendarDays />
                   Total Events
                   <span>
-                    <a
+                    <Link
                       href="/events"
                       className="font-semibold text-primary underline"
                       aria-label={eventCount + " events, view schedule"}
                     >
                       {eventCount}
-                    </a>
+                    </Link>
                   </span>
                 </p>
               </div>
