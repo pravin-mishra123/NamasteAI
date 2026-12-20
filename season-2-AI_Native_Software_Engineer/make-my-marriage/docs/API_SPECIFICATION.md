@@ -137,9 +137,23 @@ Remove manager and revoke access. Input: none. Output: no body.
 
 List event records. Input: none. Output: array of Event. Pagination: page.
 
-**POST /api/v1/events** — O · 201
+**POST /api/v1/events** — O · 201 *
 
 Create event. Input: EventCreate. Output: Event.
+
+Send a unique Idempotency-Key (1–128 letters, digits, hyphens or underscores)
+per submission and the quoted wedding revision tag in If-Match. Reuse the key
+on retries. Within the wedding, a matching actor and normalized payload replay
+the created event even if the revision advanced after commit. Conflicting
+reuse returns 409. A new write requires the current revision (428 if missing,
+412 if stale). After a 412 confirm the updated wedding time zone before saving.
+
+Phase 1 requires name, startsAt and location with venueName and city.
+Optional fields are endsAt, location.addressLine1, location.mapsUrl (HTTPS
+Google Maps), dressCode and description. Organizers enter times on one
+wedding-local date. The API accepts UTC instants. New events are unpublished
+and status is server-controlled. Lists sort by start then ID and include all
+statuses. Overview counts all events. Editing and cancellation follow later.
 
 **GET /api/v1/events/{id}** — O · 200
 

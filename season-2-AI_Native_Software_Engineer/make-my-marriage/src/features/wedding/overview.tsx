@@ -25,7 +25,12 @@ import { Navigation } from "./navigation";
 import { useHydrated } from "./use-hydrated";
 import styles from "./overview.module.css";
 
-type Props = { user: PublicUser; initial: WeddingData; status: string | null };
+type Props = {
+  user: PublicUser;
+  initial: WeddingData;
+  status: string | null;
+  eventCount: number;
+};
 function Countdown({ wedding }: { wedding: WeddingData }) {
   const [now, setNow] = useState<Date>();
   useEffect(() => {
@@ -42,7 +47,7 @@ function Countdown({ wedding }: { wedding: WeddingData }) {
     </span>
   );
 }
-export function Overview({ user, initial, status }: Props) {
+export function Overview({ user, initial, status, eventCount }: Props) {
   const hydrated = useHydrated();
   const [wedding, setWedding] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -431,7 +436,16 @@ export function Overview({ user, initial, status }: Props) {
                 </p>
                 <p>
                   <CalendarDays />
-                  Total Events<span>Unavailable</span>
+                  Total Events
+                  <span>
+                    <a
+                      href="/events"
+                      className="font-semibold text-primary underline"
+                      aria-label={eventCount + " events, view schedule"}
+                    >
+                      {eventCount}
+                    </a>
+                  </span>
                 </p>
               </div>
             </section>

@@ -25,6 +25,7 @@ test("both wedding forms prevent native GET submissions before hydration", () =>
         location: { city: "Paris", country: "FR" },
       }}
       status="DRAFT"
+      eventCount={0}
     />,
   );
   for (const html of [setup, overview]) {

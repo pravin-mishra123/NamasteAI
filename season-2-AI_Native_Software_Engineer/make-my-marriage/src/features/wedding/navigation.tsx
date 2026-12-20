@@ -47,10 +47,12 @@ export function Navigation({
   user,
   name,
   summary,
+  events = false,
 }: {
   user: PublicUser;
   name: string;
   summary: string;
+  events?: boolean;
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
   const initials = user.name
@@ -82,13 +84,13 @@ export function Navigation({
       </div>
       <nav aria-label="Organizer" className="flex-1 space-y-1 px-3 py-4">
         {links.map(([Icon, label], i) =>
-          i === 0 ? (
+          i < 2 ? (
             <a
               key={label}
-              href="#overview"
+              href={i === 0 ? (events ? "/dashboard" : "#overview") : "/events"}
               onClick={() => drawer.current?.close()}
-              aria-current="page"
-              className="flex items-center gap-3 rounded-lg bg-secondary px-3 py-2.5 font-semibold text-primary"
+              aria-current={i === (events ? 1 : 0) ? "page" : undefined}
+              className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-secondary aria-[current=page]:bg-secondary aria-[current=page]:font-semibold aria-[current=page]:text-primary"
             >
               <Icon size={19} />
               {label}

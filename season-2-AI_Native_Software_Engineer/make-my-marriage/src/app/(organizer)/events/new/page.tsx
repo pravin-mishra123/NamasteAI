@@ -1,0 +1,34 @@
+import { EventFrame, eventWorkspace } from "@/features/events/frame";
+import { CreateEvent } from "@/features/events/create-event";
+import { ArrowLeft } from "lucide-react";
+export const metadata = {
+  title: "Create Event",
+  robots: { index: false, follow: false },
+};
+export default async function NewEvent() {
+  const { user, wedding } = await eventWorkspace();
+  return (
+    <EventFrame user={user} wedding={wedding}>
+      <div className="mx-auto max-w-3xl">
+        <a
+          className="mb-5 inline-flex items-center gap-2 font-medium text-primary hover:underline"
+          href="/events"
+        >
+          <ArrowLeft size={16} />
+          Back to Events
+        </a>
+        <h1>Create Event</h1>
+        <p className="mt-1 mb-6 text-muted-foreground">
+          Add a ceremony or celebration to your wedding schedule.
+        </p>
+        <CreateEvent
+          initial={{
+            id: wedding.id,
+            timezone: wedding.timezone,
+            revision: wedding.revision,
+          }}
+        />
+      </div>
+    </EventFrame>
+  );
+}

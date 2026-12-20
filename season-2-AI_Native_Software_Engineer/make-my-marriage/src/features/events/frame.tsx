@@ -1,0 +1,39 @@
+import "server-only";
+import "@fontsource-variable/playfair-display";
+import { redirect, notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { currentAccount } from "@/server/auth/session";
+import { currentWedding } from "@/server/modules/wedding/workspace";
+import { Navigation } from "@/features/wedding/navigation";
+import layout from "@/features/wedding/overview.module.css";
+import styles from "./events.module.css";
+
+export async function eventWorkspace() {
+  const user = await currentAccount();
+  if (!user) redirect("/login");
+  if (!user.weddingId) redirect("/onboarding");
+  const wedding = await currentWedding(user);
+  if (!wedding) notFound();
+  return { user, wedding };
+}
+export function EventFrame({
+  user,
+  wedding,
+  children,
+}: Awaited<ReturnType<typeof eventWorkspace>> & { children: ReactNode }) {
+  const date = new Date(wedding.weddingDate).toLocaleDateString("en-GB", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  });
+  return (
+    <div className={layout.layout}>
+      <Navigation
+        events
+        user={user}
+        name={wedding.name}
+        summary={date + ", " + wedding.location.city}
+      />
+      <main className={styles.main}>{children}</main>
+    </div>
+  );
+}

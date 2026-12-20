@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { WeddingEvent } from "../src/server/modules/events/model.ts";
 import {
   Wedding,
   Website,
@@ -15,7 +16,15 @@ try {
     autoIndex: false,
     serverSelectionTimeoutMS: 5000,
   });
-  for (const model of [User, Session, RateLimit, Wedding, Website, Category]) {
+  for (const model of [
+    User,
+    Session,
+    RateLimit,
+    Wedding,
+    Website,
+    Category,
+    WeddingEvent,
+  ]) {
     await model.createIndexes();
     console.log("Indexes ready for", model.collection.name);
   }

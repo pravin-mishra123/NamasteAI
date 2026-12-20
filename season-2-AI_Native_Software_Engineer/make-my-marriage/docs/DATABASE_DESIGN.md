@@ -226,6 +226,12 @@ Admin-issued membership grants.
 ```
 
 ### 3.6 `events`
+
+New events store a private idempotencyKey and requestHash with the creator
+and event in one transaction. A partial unique index on weddingId and
+idempotencyKey covers string keys so older events remain valid. The transaction
+increments weddings.eventSequence under the active wedding revision to
+serialize creation with timezone changes without changing the wedding edit tag.
 Ceremony schedule.
 
 | Field | BSON / logical type | Requirement |

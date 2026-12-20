@@ -8,6 +8,15 @@ export function responses() {
     "X-Request-Id": requestId,
   };
   return {
+    list: (
+      data: unknown[],
+      pagination: {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+      },
+    ) => NextResponse.json({ success: true, data, pagination }, { headers }),
     ok: (data: unknown, status = 200) =>
       NextResponse.json({ success: true, data }, { status, headers }),
     fail: (

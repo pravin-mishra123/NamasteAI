@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { countEvents } from "@/server/modules/events/schedule";
 import { currentAccount } from "@/server/auth/session";
 import {
   currentWedding,
@@ -26,11 +27,16 @@ export default async function Dashboard() {
         {null}
       </WeddingFrame>
     );
+  const [status, eventCount] = await Promise.all([
+    websiteStatus(user),
+    countEvents(wedding.id),
+  ]);
   return (
     <Overview
       user={user}
       initial={wedding}
-      status={await websiteStatus(user)}
+      status={status}
+      eventCount={eventCount}
     />
   );
 }

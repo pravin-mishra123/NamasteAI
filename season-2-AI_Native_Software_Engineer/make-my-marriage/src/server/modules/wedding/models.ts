@@ -13,6 +13,7 @@ const wedding = new Schema(
     brideName: required,
     groomName: required,
     weddingDate: required,
+    eventSequence: Number,
     timezone: required,
     creatorId: { type: Schema.Types.ObjectId, required: true, index: true },
     location: {

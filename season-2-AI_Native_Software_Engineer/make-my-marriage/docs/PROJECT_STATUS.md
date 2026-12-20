@@ -4,14 +4,19 @@ Last updated 2026-12-20
 
 ## Current status
 
-Wedding creation, onboarding and Phase 1 of the organizer overview are complete.
-All three code review findings and all three manual QA issues have been resolved.
+Wedding creation, onboarding, the organizer overview (Phase 1) and wedding
+events (Phase 1) are complete. Both event creation review findings are resolved.
+Retries reuse the original event, and changes to wedding settings require
+organizers to review the time zone before saving a new event.
 
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
 Organizers can [log in](http://localhost:3000/login), complete
 [wedding setup](http://localhost:3000/onboarding) and edit their wedding
 details and welcome note on the [organizer overview](http://localhost:3000/dashboard).
 The countdown uses the saved wedding time zone.
+Organizers can [create events](http://localhost:3000/events/new) and view the
+[schedule](http://localhost:3000/events). The overview links to the schedule
+and displays the total number of events.
 Login, logout and wedding creation update other open tabs. The homepage workspace
 remains a demo. Invitations, publishing and dashboard metrics are pending.
 
@@ -134,3 +139,29 @@ remains a demo. Invitations, publishing and dashboard metrics are pending.
   inline error, receives focus and clears the error when corrected.
 - Final checks passed on Node 24.24.0, including formatting, lint, TypeScript,
   16 unit tests, seven integration tests and the production build.
+
+### 2026-12-20 — Wedding events · Phase 1 complete
+
+- Implemented the nine Stitch designs as responsive empty, list and creation
+  views. The form accepts suggestions or custom event names. Venue name, city,
+  date and start time are required. End time, address, Google Maps link,
+  dress code and description are optional.
+- Added organizer-only GET and POST at /api/v1/events. The server assigns the
+  wedding and creator from the session. Events start unpublished with Upcoming
+  status. The list sorts by start time and ID with 20 records per page.
+- Times use the wedding time zone and are stored in UTC. The form rejects
+  skipped or repeated local times during daylight-saving transitions.
+- Local MongoDB tests covered membership, isolation,
+  input validation, event ownership and pagination with tied start times.
+- Checked empty, creation and list screens in Chrome at 320, 390, 768 and
+  1440 pixels. Verified required fields, invalid end time, suggested and custom
+  names, optional end time, success feedback, same-day order and overview count.
+  The development server redirects signed-out visitors to login.
+- Editing, cancellation, deletion, filtering, calendar view, publishing,
+  coordinator assignment and cover uploads remain outside Phase 1.
+- Event creation now checks the wedding revision and deduplicates retries
+  within each wedding. Chrome testing confirmed a time-zone change requires
+  confirmation and a dropped response followed by a retry leaves one event.
+  Formatting, lint, type checks, 19 unit tests, ten integration tests and the
+  production build passed. Run the documented production index setup before
+  deployment to install the partial unique index for event submissions.

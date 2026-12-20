@@ -5,7 +5,8 @@ workspace per wedding and link-based access for guests.
 
 See [Project status](docs/PROJECT_STATUS.md) for completed features and remaining
 work. After signup or login, organizers can create a wedding, edit its details
-and view the countdown on the protected dashboard.
+and view the countdown on the protected dashboard. Open Events to add a
+ceremony or view the schedule in the wedding time zone.
 
 ## Local development
 

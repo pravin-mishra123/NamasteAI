@@ -1,0 +1,172 @@
+import { beforeAll, afterAll, expect, test, vi } from "vitest";
+import mongoose from "mongoose";
+import { MongoMemoryReplSet } from "mongodb-memory-server-core";
+import { GET, POST } from "@/app/api/v1/events/route";
+import { signup } from "@/server/modules/auth/signup";
+import { createWedding, editWedding } from "@/server/modules/wedding/workspace";
+import { findAccount } from "@/server/auth/session";
+import { weddingTag } from "@/lib/contracts/wedding";
+import { countEvents } from "@/server/modules/events/schedule";
+import { WeddingEvent } from "@/server/modules/events/model";
+vi.mock("server-only", () => ({}));
+let token: string | undefined;
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => ({ value: token }) }),
+}));
+const origin = "http://localhost:3000";
+let db: MongoMemoryReplSet;
+beforeAll(async () => {
+  db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  vi.stubEnv("MONGODB_URI", db.getUri());
+  vi.stubEnv("DB_NAME", "test_events");
+  vi.stubEnv("APP_URL", origin);
+}, 120000);
+afterAll(async () => {
+  await mongoose.disconnect();
+  await db?.stop();
+  vi.unstubAllEnvs();
+}, 30000);
+const url = origin + "/api/v1/events";
+const list = (query = "") => GET(new Request(url + query));
+const input = {
+  name: "Sangeet",
+  location: { venueName: "Garden", city: "Jaipur" },
+  startsAt: "2028-11-12T14:00:00Z",
+};
+let tag = "";
+function add(
+  extra = {},
+  source = origin,
+  key: string = crypto.randomUUID(),
+  revision = tag,
+) {
+  return POST(
+    new Request(url, {
+      method: "POST",
+      headers: {
+        origin: source,
+        "Content-Type": "application/json",
+        "Idempotency-Key": key,
+        "If-Match": revision,
+      },
+      body: JSON.stringify({ ...input, ...extra }),
+    }),
+  );
+}
+async function organizer(email: string) {
+  const user = (await signup({
+    name: "Organizer",
+    email,
+    password: "a long test password",
+  }))!;
+  token = user.token;
+  expect((await add()).status).toBe(403);
+  const wedding = await createWedding(user.account, {
+    name: "Wedding",
+    brideName: "A",
+    groomName: "B",
+    weddingDate: "2028-11-14",
+    location: { city: "Jaipur" },
+    timezone: "Asia/Kolkata",
+  });
+  tag = weddingTag(wedding!);
+  return { token, id: wedding!.id };
+}
+test("sessions, origin, wedding isolation, validation, stable pagination and draft events", async () => {
+  expect((await list()).status).toBe(401);
+  expect((await add()).status).toBe(401);
+  const first = await organizer("events1@example.com");
+  expect((await add({}, "https://other.example")).status).toBe(403);
+  for (const extra of [
+    { published: true },
+    { weddingId: first.id },
+    { status: "COMPLETED" },
+    { endsAt: input.startsAt },
+    { createdBy: {} },
+    { location: { city: "Delhi" } },
+  ])
+    expect((await add(extra)).status).toBe(400);
+  expect((await list("?limit=101")).status).toBe(400);
+  const response = await add();
+  expect(response.status).toBe(201);
+  const { data } = await response.json();
+  expect(data).toMatchObject({
+    published: false,
+    status: "UPCOMING",
+    name: input.name,
+  });
+  expect(data).not.toHaveProperty("weddingId");
+  expect(data).not.toHaveProperty("createdBy");
+  expect((await WeddingEvent.findById(data.id))?.createdBy?.displayName).toBe(
+    "Organizer",
+  );
+  await add({ name: "Haldi", startsAt: "2028-11-12T04:30:00Z" });
+  await add({ name: "Dinner" });
+  expect(await countEvents(first.id)).toBe(3);
+  const page = await (await list("?limit=2")).json();
+  expect(page.pagination).toEqual({
+    page: 1,
+    limit: 2,
+    total: 3,
+    totalPages: 2,
+  });
+  expect(page.data[0].name).toBe("Haldi");
+  expect(page.data[1].id).toBe(data.id);
+  expect((await (await list("?limit=2&page=2")).json()).data[0].name).toBe(
+    "Dinner",
+  );
+  await organizer("events2@example.com");
+  expect((await (await list()).json()).data).toEqual([]);
+  expect((await add({ weddingId: first.id })).status).toBe(400);
+  expect(await countEvents(first.id)).toBe(3);
+}, 30000);
+
+test("lost responses and concurrent submissions replay only within the same wedding", async () => {
+  const first = await organizer("retry@example.com");
+  const key = crypto.randomUUID();
+  expect((await add({}, origin, "")).status).toBe(400);
+  expect((await add({}, origin, key, "")).status).toBe(428);
+  const attempts = await Promise.all([
+    add({}, origin, key),
+    add({}, origin, key),
+    add({}, origin, key),
+  ]);
+  expect(attempts.map((r) => r.status)).toEqual([201, 201, 201]);
+  const bodies = await Promise.all(attempts.map((r) => r.json()));
+  expect(bodies[1]).toEqual(bodies[0]);
+  expect(bodies[2]).toEqual(bodies[0]);
+  expect(bodies[0].data).not.toHaveProperty("idempotencyKey");
+  expect(bodies[0].data).not.toHaveProperty("requestHash");
+  expect((await add({ name: "Different event" }, origin, key)).status).toBe(
+    409,
+  );
+  expect(await countEvents(first.id)).toBe(1);
+  const second = await organizer("other-wedding@example.com");
+  expect((await add({}, origin, key)).status).toBe(201);
+  expect(await countEvents(second.id)).toBe(1);
+}, 30000);
+
+test("a timezone edit blocks a new write but allows a committed request to replay", async () => {
+  const { id, token } = await organizer("timezone@example.com");
+  const savedKey = crypto.randomUUID();
+  const saved = await (await add({}, origin, savedKey)).json();
+  const user = await findAccount(token);
+  const updated = await editWedding(user!, { timezone: "Europe/London" }, tag);
+  const replay = await add({}, origin, savedKey);
+  expect(replay.status).toBe(201);
+  expect(await replay.json()).toEqual(saved);
+  const key = crypto.randomUUID();
+  expect((await add({}, origin, key)).status).toBe(412);
+  expect(await countEvents(id)).toBe(1);
+  const confirmed = await add(
+    { startsAt: "2028-11-12T19:30:00Z" },
+    origin,
+    key,
+    weddingTag(updated!),
+  );
+  expect(confirmed.status).toBe(201);
+  expect((await confirmed.json()).data.startsAt).toBe(
+    "2028-11-12T19:30:00.000Z",
+  );
+  expect(await countEvents(id)).toBe(2);
+}, 30000);
