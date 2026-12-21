@@ -1,7 +1,16 @@
-import { beforeAll, afterAll, expect, test, vi } from "vitest";
+import { beforeAll, afterAll, afterEach, expect, test, vi } from "vitest";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { signup } from "@/server/modules/auth/signup";
+import { login } from "@/server/modules/auth/login";
+import {
+  findAccount,
+  digest,
+  cookieName,
+  newSession,
+} from "@/server/auth/session";
+import { POST as preview } from "@/app/api/v1/public/organizer-invitations/preview/route";
+import { POST as accept } from "@/app/api/v1/organizers/accept/route";
 import { User } from "@/server/modules/auth/models";
 import { createWedding } from "@/server/modules/wedding/workspace";
 import { Invitation, InviteMail } from "@/server/modules/organizers/models";
@@ -22,6 +31,12 @@ vi.mock("next/headers", () => ({
 }));
 const origin = "http://localhost:3000",
   url = origin + "/api/v1/organizers/invitations";
+afterEach(async () => {
+  token = undefined;
+  afterResponse.mockClear();
+  // Each test drains the full queue in this disposable replica set.
+  if (mongoose.connection.readyState === 1) await InviteMail.deleteMany({});
+});
 let db: MongoMemoryReplSet;
 beforeAll(async () => {
   db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
@@ -76,6 +91,144 @@ function action(id: string, key = "key", remove = false) {
 }
 const drain = () =>
   cron(new Request(origin, { headers: { authorization: "Bearer cron-test" } }));
+
+async function issue(email: string) {
+  const { data } = await (await create(email)).json();
+  const link = newSession().token;
+  await Invitation.updateOne(
+    { _id: data.id },
+    { $set: { "token.hash": digest(link) } },
+  );
+  return { link, id: data.id };
+}
+function requestJoin(
+  link: string,
+  submit = false,
+  freshPassword?: string,
+  source = origin,
+  sessionTag?: string,
+) {
+  return (submit ? accept : preview)(
+    new Request(origin, {
+      method: "POST",
+      headers: { origin: source, "content-type": "application/json" },
+      body: JSON.stringify({ token: link, freshPassword, sessionTag }),
+    }),
+  );
+}
+test("invited signup confirms explicitly and concurrent requests consume the invitation once", async () => {
+  const owner = await admin("join-admin@example.com");
+  const email = "join-new@example.com";
+  const { link, id } = await issue(email);
+  const foreignJob = await InviteMail.create({
+    weddingId: new mongoose.Types.ObjectId(),
+    organizerInvitationId: id,
+    recipient: email,
+    dedupeKey: crypto.randomUUID(),
+    tokenHash: digest(link),
+    payloadEncrypted: "foreign payload",
+    nextAttemptAt: new Date(),
+  });
+  token = undefined;
+  expect((await requestJoin(link, true)).status).toBe(401);
+  expect(
+    (await requestJoin(link, false, undefined, "https://example.org")).status,
+  ).toBe(403);
+  expect((await (await requestJoin(link)).json()).data).toEqual({
+    weddingName: "Wedding",
+    role: "MANAGER",
+  });
+  const invited = (await signup({
+    email,
+    name: "Vikram",
+    password: "a fresh long passphrase",
+    invitationToken: link,
+  }))!;
+  token = invited.token;
+  expect((await (await requestJoin(link)).json()).data.step).toBe("confirm");
+  expect((await findAccount(token))?.weddingId).toBeNull();
+  const results = await Promise.all([
+    requestJoin(link, true),
+    requestJoin(link, true),
+  ]);
+  expect(results.filter((r) => r.ok)).toHaveLength(1);
+  const response = results.find((r) => r.ok)!;
+  expect((await response.json()).data).toMatchObject({
+    weddingId: owner.id,
+    role: "MANAGER",
+  });
+  expect((await Invitation.findById(id))?.status).toBe("ACCEPTED");
+  expect(
+    await InviteMail.findOne({
+      weddingId: owner.id,
+      organizerInvitationId: id,
+    }).lean(),
+  ).toMatchObject({ status: "CANCELLED" });
+  expect(await InviteMail.findById(foreignJob._id).lean()).toMatchObject({
+    status: "PENDING",
+    payloadEncrypted: "foreign payload",
+  });
+  expect(await findAccount(token)).toBeNull();
+  token = response.cookies.get(cookieName)?.value;
+  expect((await (await requestJoin(link)).json()).data.step).toBe("accepted");
+  expect((await requestJoin(link, true)).status).toBe(409);
+  expect((await roster(new Request(url))).status).toBe(200);
+  token = owner.token;
+  expect((await requestJoin(link)).status).toBe(404);
+});
+test("existing accounts must bind fresh credentials and lose every previous session", async () => {
+  await admin("bind-admin@example.com");
+  const email = "bound@example.com";
+  const { link } = await issue(email);
+  const previous = await sign(email);
+  token = previous.token;
+  const originalTag = (await (await requestJoin(link)).json()).data.sessionTag;
+  expect(originalTag).toMatch(/^[a-f0-9]{64}$/);
+  expect((await (await requestJoin(link)).json()).data.sessionTag).toBe(
+    originalTag,
+  );
+  const password = "a long test passphrase";
+  const second = (await login({ email, password }))!;
+  token = second.token;
+  const { data } = await (await requestJoin(link)).json();
+  expect(data.step).toBe("secure");
+  expect(data.sessionTag).not.toBe(originalTag);
+  for (const invalid of [undefined, "short", password])
+    expect((await requestJoin(link, true, invalid)).status).toBe(400);
+  const fresh = "A different passphrase for this test";
+  expect(
+    (await requestJoin(link, true, fresh, origin, originalTag)).status,
+  ).toBe(409);
+  const result = await requestJoin(link, true, fresh, origin, data.sessionTag);
+  expect(result.status).toBe(200);
+  expect(await findAccount(previous.token)).toBeNull();
+  expect(await findAccount(second.token)).toBeNull();
+  expect(await login({ email, password })).toBeNull();
+  expect((await login({ email, password: fresh }))?.account.role).toBe(
+    "MANAGER",
+  );
+}, 30000);
+test("wrong account, existing membership, rotated, expired and revoked links cannot join", async () => {
+  const owner = await admin("links-admin@example.com");
+  const email = "links@example.com";
+  const { link, id } = await issue(email);
+  expect((await requestJoin(link, true)).status).toBe(403);
+  const other = await admin(email);
+  expect((await requestJoin(link, true)).status).toBe(409);
+  expect((await findAccount(token))?.weddingId).toBe(other.id);
+  token = owner.token;
+  expect((await action(id)).status).toBe(202);
+  expect((await requestJoin(link)).status).toBe(404);
+  const revoked = await issue("revoked-invite@example.com");
+  await action(revoked.id, "", true);
+  expect((await requestJoin(revoked.link, true)).status).toBe(410);
+  const expired = await issue("expired-invite@example.com");
+  await Invitation.updateOne(
+    { _id: expired.id },
+    { $set: { "token.expiresAt": new Date(0) } },
+  );
+  expect((await requestJoin(expired.link, true)).status).toBe(410);
+});
 test("Admin invitation lifecycle, duplicate handling, tenant and Manager authorization", async () => {
   expect((await create("anon@example.com")).status).toBe(401);
   const owner = await admin("owner@example.com");

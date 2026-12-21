@@ -8,13 +8,17 @@ const changeKey = "mmm:session-change";
 export function finishAuthChange(
   destination: "/login" | "/onboarding" | "/dashboard",
 ) {
+  notifySessionChange();
+  window.location.replace(destination);
+}
+
+export function notifySessionChange() {
   try {
     // Only notify other tabs. The HttpOnly cookie remains the source of identity.
     localStorage.setItem(changeKey, crypto.randomUUID());
   } catch {
     // Storage may be disabled. Tabs also check the session when restored.
   }
-  window.location.replace(destination);
 }
 
 export function HomeSessionSync() {
@@ -67,15 +71,17 @@ export function useSessionSync(
   }, [accountId, weddingId]);
 }
 
-function subscribeToSessionChanges(check: () => void) {
+export function subscribeToSessionChanges(
+  check: (reason: "storage" | "restore" | "visible") => void,
+) {
   function onStorage(event: StorageEvent) {
-    if (event.key === changeKey) void check();
+    if (event.key === changeKey) void check("storage");
   }
   function onRestore(event: PageTransitionEvent) {
-    if (event.persisted) void check();
+    if (event.persisted) void check("restore");
   }
   function onVisibility() {
-    if (!document.hidden) void check();
+    if (!document.hidden) void check("visible");
   }
   window.addEventListener("storage", onStorage);
   window.addEventListener("pageshow", onRestore);

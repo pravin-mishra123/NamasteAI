@@ -128,13 +128,15 @@ Rotate or resend invite safely. Input: none. Output: JobReceipt.
 
 Revoke pending invite. Input: none. Output: no body.
 
-**GET /api/v1/public/organizer-invitations/{token}** — T · 200
+**POST /api/v1/public/organizer-invitations/preview** — T · 200
 
-Preview valid invitation without exposing email. Input: none. Output: object (weddingName, role).
+The emailed /join fragment supplies a JSON body (token) to keep the secret out of HTTP paths and access logs. A valid public preview returns weddingName and role only. Signed-in previews also return the caller's public account and the next step (mismatch, conflict, secure, confirm or already accepted). Only the original current Manager can see an accepted invitation. Never return the invited email from the invitation.
 
 **POST /api/v1/organizers/accept** — U · 200
 
-Consume invite; handle unverified account conflict. Input: object (token, freshPassword). Output: User.
+For the secure step, preview also returns an opaque sessionTag scoped to the invitation and current login. The client keeps the pending password in memory and sends the tag with freshPassword. If supplied and stale, the tag triggers 409 SESSION_CHANGED. It grants no access.
+
+Consume invite after explicit confirmation. Input: object (token, freshPassword). Output: User. Signup may include invitationToken to bind its initial session to that link by digest. Only that session can omit freshPassword for that invitation. Other sessions require a different password and session replacement on acceptance. All membership and credential changes commit together. Recheck preview after an uncertain result.
 
 **DELETE /api/v1/organizers/{id}** — A · 204
 

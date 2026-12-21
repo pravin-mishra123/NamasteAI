@@ -1,0 +1,195 @@
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #fbf9f6;
+  font-size: 14px;
+  color: #60565a;
+  overflow-wrap: anywhere;
+}
+.page header {
+  background: white;
+  border-bottom: 1px solid #e6ddda;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 14px 5%;
+  color: #702d43;
+}
+.page main {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 32px 16px;
+}
+.card {
+  --pad: clamp(20px, 5vw, 38px);
+  background: white;
+  padding: var(--pad);
+  border: 1px solid #e6ddda;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px #2926290b;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: center;
+}
+.card h1,
+.name {
+  font:
+    600 clamp(26px, 4vw, 32px)/1.18 "Playfair Display Variable",
+    Georgia,
+    serif;
+  letter-spacing: -0.025em;
+  color: #302529;
+  outline: none;
+}
+.name {
+  color: var(--primary);
+  font-size: 24px;
+}
+.letter {
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 6px;
+  background: #fbf9f6;
+  border-top: 4px solid #c5a059;
+  padding: 14px;
+}
+.letter img {
+  margin: auto;
+  width: clamp(150px, 33vw, 212px);
+  border-radius: 10px;
+}
+.card strong,
+.banner strong {
+  display: block;
+  color: #35262c;
+}
+.card .name {
+  color: var(--primary);
+}
+.card :global(.primary),
+.card :global(.secondary) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  background: var(--primary);
+  color: white;
+  border-radius: 9px;
+  width: 100%;
+  font-weight: 600;
+  border: 1px solid var(--primary);
+}
+.card :global(.secondary) {
+  background: white;
+  color: var(--primary);
+}
+.page button:not(:disabled) {
+  cursor: pointer;
+}
+.page button:disabled {
+  opacity: 0.65;
+}
+.page button:hover,
+.page a:hover {
+  filter: brightness(0.9);
+  text-decoration: underline;
+}
+.card > a,
+.card > button,
+.card p button {
+  font-weight: 600;
+  color: var(--primary);
+}
+.card [role="alert"] {
+  color: var(--destructive);
+}
+.banner,
+.summary,
+.person,
+.permissions {
+  background: #fbf8f5;
+  border: 1px solid #ede3dd;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.banner {
+  margin-bottom: 18px;
+}
+.banner span,
+.badge,
+.person span {
+  align-self: center;
+  background: #f4e7eb;
+  color: var(--primary);
+  padding: 5px 12px;
+  border-radius: 24px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.person {
+  flex-wrap: wrap;
+  background: white;
+}
+.person span {
+  padding: 0;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+}
+.person > div {
+  flex-basis: 140px;
+}
+.summary {
+  justify-content: space-between;
+  font-size: 12px;
+}
+.summary strong {
+  margin-top: 4px;
+  font-size: 15px;
+}
+.permissions {
+  align-items: start;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.permissions div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.permissions svg {
+  color: #987131;
+  flex-shrink: 0;
+}
+@media (max-width: 480px) {
+  .page main {
+    padding: 18px 12px;
+  }
+  .page header {
+    padding: 10px 14px;
+  }
+  .page header span {
+    font-size: 16px;
+  }
+  .page header a svg {
+    width: 28px;
+  }
+  .card {
+    gap: 14px;
+  }
+  .banner {
+    padding: 12px;
+  }
+}

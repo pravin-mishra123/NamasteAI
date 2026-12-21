@@ -16,15 +16,22 @@ import { finishAuthChange, useSessionSync } from "./session-sync";
 
 export function AuthForm({ login }: { login: boolean }) {
   useSessionSync(null);
+  return <AccountForm login={login} />;
+}
+type AccountProps = {
+  login: boolean;
+  invitation?: { token: string; onSuccess: () => void };
+};
+export function AccountForm(props: AccountProps) {
   const [store] = useState(createAuthStore);
   return (
     <Provider store={store}>
-      <Fields login={login} />
+      <Fields {...props} />
     </Provider>
   );
 }
 
-function Fields({ login }: { login: boolean }) {
+function Fields({ login, invitation }: AccountProps) {
   const [visible, setVisible] = useState(false);
   const [signIn] = authApi.useLoginMutation();
   const [signup] = authApi.useSignupMutation();
@@ -40,8 +47,11 @@ function Fields({ login }: { login: boolean }) {
   });
   const submit = handleSubmit(async (values) => {
     const result =
-      "name" in values ? await signup(values) : await signIn(values);
+      "name" in values
+        ? await signup({ ...values, invitationToken: invitation?.token })
+        : await signIn(values);
     if (!result.error) {
+      if (invitation) return invitation.onSuccess();
       finishAuthChange(
         result.data.data.weddingId ? "/dashboard" : "/onboarding",
       );
@@ -106,15 +116,17 @@ function Fields({ login }: { login: boolean }) {
                       ? "email"
                       : "text"
                 }
-                placeholder={placeholder}
+                placeholder={invitation ? undefined : placeholder}
                 autoComplete={autoComplete}
                 aria-invalid={!!error}
                 aria-describedby={
                   error
                     ? field + "-error"
-                    : password && !login
-                      ? "password-hint"
-                      : undefined
+                    : invitation && field === "email"
+                      ? "invite-hint"
+                      : password && !login
+                        ? "password-hint"
+                        : undefined
                 }
                 className="h-12 w-full rounded-lg border border-[#d7c1c5] bg-white px-4 pr-12 text-base placeholder:text-[#897d81] focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none aria-invalid:border-destructive"
               />
@@ -129,6 +141,14 @@ function Fields({ login }: { login: boolean }) {
                 </button>
               )}
             </div>
+            {invitation && field === "email" && (
+              <p
+                id="invite-hint"
+                className="mt-2 text-xs text-muted-foreground"
+              >
+                Use the email address that received this invitation.
+              </p>
+            )}
             {error ? (
               <p
                 role="alert"
@@ -162,6 +182,12 @@ function Fields({ login }: { login: boolean }) {
             <LoaderCircle className="motion-safe:animate-spin" />
             {login ? "Logging in…" : "Creating account…"}
           </>
+        ) : invitation ? (
+          login ? (
+            "Sign in and continue"
+          ) : (
+            "Create account and continue"
+          )
         ) : login ? (
           "Log in"
         ) : (

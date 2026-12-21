@@ -12,7 +12,10 @@ export const authApi = createApi({
     login: build.mutation<{ success: true; data: PublicUser }, LoginInput>({
       query: (body) => ({ url: "login", method: "POST", body }),
     }),
-    signup: build.mutation<{ success: true; data: PublicUser }, SignupInput>({
+    signup: build.mutation<
+      { success: true; data: PublicUser },
+      SignupInput & { invitationToken?: string }
+    >({
       query: (body) => ({ url: "signup", method: "POST", body }),
     }),
   }),

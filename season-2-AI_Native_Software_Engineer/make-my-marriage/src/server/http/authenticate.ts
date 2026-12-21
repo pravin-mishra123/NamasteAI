@@ -1,4 +1,5 @@
 import "server-only";
+import { invitationToken } from "@/lib/contracts/join";
 import { login } from "@/server/modules/auth/login";
 import { loginSchema, signupSchema } from "@/lib/contracts/auth";
 import {
@@ -37,6 +38,7 @@ export async function authenticate(
             .transform((input) => ({ action: "login" as const, input }))
             .safeParse(body.value)
         : signupSchema
+            .extend({ invitationToken: invitationToken.optional() })
             .transform((input) => ({ action: "signup" as const, input }))
             .safeParse(body.value);
     if (!parsed.success)

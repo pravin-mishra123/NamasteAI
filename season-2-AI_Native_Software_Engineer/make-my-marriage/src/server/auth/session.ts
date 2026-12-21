@@ -7,7 +7,7 @@ import { connectDatabase } from "@/server/database/connection";
 import { User, Session, type Account } from "@/server/modules/auth/models";
 
 export const cookieName = "mmm_session";
-const digest = (token: string) =>
+export const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 export function newSession() {
   const token = randomBytes(32).toString("base64url");

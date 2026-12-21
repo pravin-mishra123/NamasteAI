@@ -6,9 +6,10 @@ Last updated 2026-12-21
 
 Wedding creation, onboarding, the organizer overview (Phase 1) and wedding
 events (Phases 1 through 3) are complete. The calendar and event lifecycle
-changes passed organizer QA. Organizer Management Phase 1 is implemented.
-All three code review findings are resolved. Live invitation delivery and
-the deployed retry schedule still need verification.
+changes passed organizer QA. Organizer Management Phases 1 and 2 are complete.
+Invitation acceptance passed code review and manual QA after the fixes below.
+Phase 3 covers Manager removal and access revocation. Live invitation delivery
+and the deployed retry schedule still need verification.
 Retries reuse the original event, and changes to wedding settings require
 organizers to review the time zone before saving a new event.
 
@@ -30,7 +31,8 @@ Login, logout and wedding creation update other open tabs. The homepage workspac
 remains a demo. Guest invitations, publishing and dashboard metrics are pending.
 Admins can [manage organizers](http://localhost:3000/organizers), invite
 Managers and resend or revoke pending invitations. Managers can view the
-active roster only. Accepting invitations is planned for Phase 2.
+active roster only. Invited Managers can open their emailed link, sign in
+or create an account, and confirm that they want to join the wedding.
 
 ## Deferred to V2
 
@@ -268,3 +270,30 @@ active roster only. Accepting invitations is planned for Phase 2.
 - The /join page explains that acceptance is pending. Phase 2 will validate
   the email-bound link and grant membership. Manager removal and access
   revocation remain in Phase 3.
+
+## 2026-12-21 — Organizer Management Phase 2
+
+- Implemented the responsive invitation flow from the 33 Stitch screens.
+  The /join page previews the wedding and Manager role without disclosing
+  the invited email. The link stays in the URL fragment until acceptance.
+  Preview uses a POST body to keep tokens out of request paths.
+- Signup binds the initial session to the invitation by digest. Existing
+  accounts must sign in and choose a different password. Explicit acceptance
+  consumes the invitation, grants Manager access and replaces sessions in
+  one transaction. Leaving without accepting leaves the invitation pending.
+- Tested concurrent acceptance, credential replacement, session revocation,
+  wrong email, existing membership, expired, rotated and revoked invitations
+  and restricted access to previously accepted links.
+- Chrome reached Wedding Overview through both signup and existing-account
+  flows with disposable MongoDB data. Checked for horizontal overflow at
+  320, 390, 768 and 1440 pixels. Formatting, lint, type checks, 26 unit tests,
+  23 integration tests and the production build passed.
+- Resolved both code review findings and both follow-up QA issues. Acceptance
+  cancels email jobs only for the matching wedding and invitation. A regression
+  test confirmed that jobs belonging to another wedding remain untouched.
+- Chrome verified that switching tabs preserves password confirmation for
+  the same session. Account changes clear pending credentials. Logging out
+  redirects both success and previously accepted screens to login.
+- Manual QA is complete. Live email delivery remains unverified. Manager
+  removal and access revocation remain in Phase 3. Password recovery remains
+  deferred to V2.

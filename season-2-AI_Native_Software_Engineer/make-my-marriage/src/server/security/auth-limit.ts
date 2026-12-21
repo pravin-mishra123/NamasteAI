@@ -3,16 +3,30 @@ import { createHash, createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { connectDatabase } from "@/server/database/connection";
 import { RateLimit } from "./rate-limit-model";
-export async function authLimit(headers: Headers, loginEmail?: string) {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret || secret.length < 32)
-    throw new Error("Missing session configuration");
+function clientAddress(headers: Headers) {
   // Only trust platform-set IPs. Local development shares one bucket.
   const ip =
     process.env.VERCEL === "1"
       ? headers.get("x-vercel-forwarded-for")?.split(",")[0].trim()
       : null;
-  const address = ip && isIP(ip) ? ip : "local";
+  return ip && isIP(ip) ? ip : "local";
+}
+export async function invitationLimit(headers: Headers) {
+  await connectDatabase();
+  await RateLimit.init();
+  return incrementWindow(
+    createHash("sha256")
+      .update("invite:ip:" + clientAddress(headers))
+      .digest("hex"),
+    60,
+    60000,
+  );
+}
+export async function authLimit(headers: Headers, loginEmail?: string) {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 32)
+    throw new Error("Missing session configuration");
+  const address = clientAddress(headers);
   await connectDatabase();
   await RateLimit.init();
   const checkLimit = (scope: string, limit: number) =>

@@ -2,11 +2,16 @@ import "server-only";
 import { argon2id, hash } from "argon2";
 import mongoose from "mongoose";
 import type { SignupInput } from "@/lib/contracts/auth";
-import { newSession, publicUser } from "@/server/auth/session";
+import { digest, newSession, publicUser } from "@/server/auth/session";
 import { connectDatabase } from "@/server/database/connection";
 import { User, Session } from "./models";
 
-export async function signup({ name, email, password }: SignupInput) {
+export async function signup({
+  name,
+  email,
+  password,
+  invitationToken,
+}: SignupInput & { invitationToken?: string }) {
   await connectDatabase();
   await Promise.all([User.init(), Session.init()]);
   const passwordHash = await hash(password, { type: argon2id });
@@ -20,6 +25,9 @@ export async function signup({ name, email, password }: SignupInput) {
         userId: user._id,
         credentialVersion: user.credentialVersion,
         tokenHash,
+        signupInvitationHash: invitationToken
+          ? digest(invitationToken)
+          : undefined,
         expiresAt,
       }).save({ session });
       return publicUser(user);
