@@ -8,6 +8,22 @@ work. After signup or login, organizers can create a wedding, edit its details
 and view the countdown on the protected dashboard. Open Events to add a
 ceremony or view the schedule in the wedding time zone.
 
+## Organizer invitations
+
+Admins can invite Managers from /organizers. Set APP_URL to the origin
+recipients can reach, RESEND_API_KEY to a sending key and RESEND_FROM_EMAIL
+to a verified sender. Use a separate random TOKEN_ENCRYPTION_KEY of at least
+32 characters to protect queued mail. Local development can fall back to
+SESSION_SECRET. Keep the encryption key stable while jobs are pending.
+
+Creating or resending an invitation queues an email and attempts delivery
+after the response. A successful request confirms queueing only. The
+one-minute Vercel schedule requires a suitable plan and CRON_SECRET.
+For local retries, call GET /api/internal/cron/email with the configured
+secret as a Bearer token. This processes live pending mail when configured.
+Use test recipients until Phase 2 adds acceptance at /join. Phase 1
+provides an informational page and does not grant access.
+
 ## Local development
 
 Use Node.js 24.24.0 and its bundled npm 11.21.3. Run commands from this folder.

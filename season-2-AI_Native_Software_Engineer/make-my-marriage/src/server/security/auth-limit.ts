@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { connectDatabase } from "@/server/database/connection";
 import { RateLimit } from "./rate-limit-model";
@@ -27,9 +27,20 @@ export async function authLimit(headers: Headers, loginEmail?: string) {
   if (ipRetry > 0) return ipRetry;
   return checkLimit(`login:email:${loginEmail}`, 10);
 }
-async function incrementWindow(key: string, limit: number) {
-  const now = Date.now(),
-    windowMs = 15 * 60 * 1000;
+export async function organizerLimit(accountId: string) {
+  await connectDatabase();
+  await RateLimit.init();
+  const key = createHash("sha256")
+    .update("organizers:account:" + accountId)
+    .digest("hex");
+  return incrementWindow(key, 120, 60000);
+}
+async function incrementWindow(
+  key: string,
+  limit: number,
+  windowMs = 15 * 60 * 1000,
+) {
+  const now = Date.now();
   const start = now - (now % windowMs);
   const filter = { key, windowStart: new Date(start) };
   const update = {

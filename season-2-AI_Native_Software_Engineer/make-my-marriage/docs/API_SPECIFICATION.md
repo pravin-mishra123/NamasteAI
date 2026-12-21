@@ -99,6 +99,15 @@ Aggregate source records. Input: none. Output: Dashboard.
 
 ### 04 Organizers
 
+Phase 1 issues Manager invitations only. Name and normalized email are
+required. The role defaults to MANAGER. Only Admins see invitation data.
+Organizer records add isCreator and joinedAt (nullable for legacy memberships).
+Invite records add createdAt. Pending links expire after seven days.
+Resend rotates the link and restarts expiry. A repeated resend key for
+the same Admin, wedding and invitation returns the original job receipt.
+Revoked and expired records are retained. Acceptance belongs to Phase 2.
+Creation and resend enqueue mail, without asserting delivery.
+
 **GET /api/v1/organizers** — O · 200
 
 List active organizers. Input: none. Output: array of Organizer.

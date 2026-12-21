@@ -9,6 +9,7 @@ export function Modal({
   children,
   close,
   busy = false,
+  className = "",
   icon,
 }: {
   title: string;
@@ -16,6 +17,7 @@ export function Modal({
   children: ReactNode;
   close: () => void;
   busy?: boolean;
+  className?: string;
   icon?: ReactNode;
 }) {
   return (
@@ -28,7 +30,7 @@ export function Modal({
       <Dialog.Portal>
         <Dialog.Overlay className={styles.scrim} />
         <Dialog.Content
-          className={styles.modal}
+          className={styles.modal + " " + className}
           onOpenAutoFocus={(e) => {
             const safe = (e.target as HTMLElement).querySelector<HTMLElement>(
               "[data-safe]",

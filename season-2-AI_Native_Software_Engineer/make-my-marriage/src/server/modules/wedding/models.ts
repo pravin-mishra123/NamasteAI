@@ -14,6 +14,7 @@ const wedding = new Schema(
     groomName: required,
     weddingDate: required,
     eventSequence: Number,
+    invitationSequence: Number,
     timezone: required,
     creatorId: { type: Schema.Types.ObjectId, required: true, index: true },
     location: {

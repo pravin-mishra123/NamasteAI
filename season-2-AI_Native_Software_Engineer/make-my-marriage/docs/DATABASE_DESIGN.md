@@ -192,6 +192,13 @@ country are optional on weddings and retained for existing structured records.
 ### 3.5 `organizerInvitations`
 Admin-issued membership grants.
 
+Phase 1 stores token hashes and expiry. The invitation and encrypted email
+payload are written in one transaction. A wedding invitationSequence counter
+serializes writes without changing the wedding edit revision. Email jobs
+retain the dedupe key as a resend receipt. Token rotation and revocation
+invalidate outstanding jobs. After the response, the server attempts only
+the newly queued job. A protected cron worker retries pending jobs.
+
 | Field | BSON / logical type | Requirement |
 |---|---|---|
 | weddingId | ObjectId | R |
@@ -681,6 +688,8 @@ Durable personalized email queue.
 | type | string | R allowlisted template |
 | recipient | string | R |
 | payloadEncrypted | string | O |
+| sender | string | Fixed on first organizer mail claim and reused on retries |
+| firstAttemptAt | Date | Start of the organizer email retry window |
 | dedupeKey | string | R |
 | batchId | string | O |
 | status | PENDING/PROCESSING/SENT/FAILED/CANCELLED | D PENDING |

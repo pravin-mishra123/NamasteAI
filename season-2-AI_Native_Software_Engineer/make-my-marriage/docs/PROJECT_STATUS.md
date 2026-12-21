@@ -6,7 +6,9 @@ Last updated 2026-12-21
 
 Wedding creation, onboarding, the organizer overview (Phase 1) and wedding
 events (Phases 1 through 3) are complete. The calendar and event lifecycle
-changes passed organizer QA.
+changes passed organizer QA. Organizer Management Phase 1 is implemented.
+All three code review findings are resolved. Live invitation delivery and
+the deployed retry schedule still need verification.
 Retries reuse the original event, and changes to wedding settings require
 organizers to review the time zone before saving a new event.
 
@@ -25,7 +27,10 @@ and select a date to view or schedule ceremonies. Back to Events restores
 the search, status filter and list page or selected calendar date.
 The overview links to the schedule and displays the total number of events.
 Login, logout and wedding creation update other open tabs. The homepage workspace
-remains a demo. Invitations, publishing and dashboard metrics are pending.
+remains a demo. Guest invitations, publishing and dashboard metrics are pending.
+Admins can [manage organizers](http://localhost:3000/organizers), invite
+Managers and resend or revoke pending invitations. Managers can view the
+active roster only. Accepting invitations is planned for Phase 2.
 
 ## Deferred to V2
 
@@ -237,3 +242,29 @@ remains a demo. Invitations, publishing and dashboard metrics are pending.
   retain the sign-in and signup links.
 - Verified both signed-in states, the mobile menu and cross-tab logout
   in Chrome. Added regression tests for the homepage links.
+
+### 2026-12-21 — Organizer Management · Phase 1 implementation complete
+
+- Reviewed the 24 Stitch screens. Added responsive organizer lists, the
+  creator-only empty state, role badges, Admin invitation controls and a
+  read-only Manager view. The server checks role and wedding membership.
+- Manager invitations expire after seven days. Resending rotates the link.
+  Duplicate requests are guarded and revocation cancels outstanding jobs.
+  The app queues encrypted mail and attempts delivery after the response.
+  The protected cron route retries transient failures.
+- Verified validation, duplicate detection, invitation creation, resend,
+  revocation and Manager visibility in Chrome with disposable local data.
+  Checked widths of 320, 390, 768 and 1440 pixels.
+- Organizer list, history, invite, resend and revoke requests share a limit
+  of 120 requests per minute per account. Throttled responses return HTTP 429
+  with Retry-After. Tests verified account isolation and the minute reset.
+- The worker saves the sender and first attempt time together. Tests covered
+  a 24-hour queue delay, identical retry payloads after a sender change and
+  recovery of an expired lease. Previously attempted jobs missing the original
+  sender or timestamp stop for manual review to avoid duplicate delivery.
+- Formatting, lint, type checks, 26 unit tests, 20 integration tests and
+  production build passed. Resend responses were simulated. Live delivery,
+  verified sender setup and deployed cron execution remain unverified.
+- The /join page explains that acceptance is pending. Phase 2 will validate
+  the email-bound link and grant membership. Manager removal and access
+  revocation remain in Phase 3.

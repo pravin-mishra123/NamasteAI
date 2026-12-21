@@ -1,4 +1,8 @@
 import mongoose from "mongoose";
+import {
+  Invitation,
+  InviteMail,
+} from "../src/server/modules/organizers/models.ts";
 import { WeddingEvent } from "../src/server/modules/events/model.ts";
 import {
   Wedding,
@@ -24,6 +28,8 @@ try {
     Website,
     Category,
     WeddingEvent,
+    Invitation,
+    InviteMail,
   ]) {
     await model.createIndexes();
     console.log("Indexes ready for", model.collection.name);
