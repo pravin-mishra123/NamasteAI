@@ -4,7 +4,7 @@ import { weddingTag, type WeddingData } from "@/lib/contracts/wedding";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Globe, MapPin, Link2, Shirt } from "lucide-react";
-import { finishAuthChange } from "@/features/auth/session-sync";
+import { sessionEnded } from "@/features/auth/session-sync";
 import { useHydrated } from "@/features/wedding/use-hydrated";
 import { eventForm, editDefaults } from "./event-form";
 import {
@@ -97,6 +97,9 @@ export function CreateEvent({
     function unload(e: BeforeUnloadEvent) {
       if (!leaving.current) e.preventDefault();
     }
+    function endSession() {
+      leaving.current = true;
+    }
     function link(e: MouseEvent) {
       if (
         e.defaultPrevented ||
@@ -112,9 +115,11 @@ export function CreateEvent({
       setLeave(anchor.href);
     }
     window.addEventListener("beforeunload", unload);
+    window.addEventListener(sessionEnded, endSession);
     document.addEventListener("click", link, true);
     return () => {
       window.removeEventListener("beforeunload", unload);
+      window.removeEventListener(sessionEnded, endSession);
       document.removeEventListener("click", link, true);
     };
   }, [isDirty, event]);
@@ -149,7 +154,7 @@ export function CreateEvent({
         });
         if (result.status === 401) {
           leaving.current = true;
-          return finishAuthChange("/login");
+          return window.location.replace("/access-check");
         }
         if (
           result.status === 409 ||
@@ -183,10 +188,12 @@ export function CreateEvent({
         },
         body,
       });
-      if (response.status === 401) return finishAuthChange("/login");
+      if (response.status === 401)
+        return window.location.replace("/access-check");
       if (response.status === 412) {
         const latest = await fetch("/api/v1/wedding", { cache: "no-store" });
-        if (latest.status === 401) return finishAuthChange("/login");
+        if (latest.status === 401)
+          return window.location.replace("/access-check");
         const current: EventContext | undefined = latest.ok
           ? (await latest.json()).data
           : undefined;

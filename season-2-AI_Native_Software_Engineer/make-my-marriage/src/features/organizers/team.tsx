@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
 import {
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { Member, Invite } from "@/lib/contracts/organizers";
 import { InviteDialog, type Task } from "./invite-dialog";
+import { RemoveDialog } from "./remove-dialog";
 import ui from "../events/manage.module.css";
 import s from "./team.module.css";
 
@@ -35,7 +36,8 @@ export function Team({
 }) {
   const router = useRouter();
   const [task, setTask] = useState<Task | null>(null);
-  const [toast, setToast] = useState("");
+  const [removing, setRemoving] = useState<Member | null>(null);
+  const [toast, setToast] = useState<ReactNode>("");
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(""), 4800);
@@ -60,7 +62,7 @@ export function Team({
       Invite Manager
     </button>
   );
-  const empty = invitations?.length === 0 && members.length === 1;
+  const empty = invitations !== null && admins === members.length;
   return (
     <main className={s.main}>
       <div className={s.top}>
@@ -167,7 +169,10 @@ export function Team({
                   </td>
                   {invitations && (
                     <td className={s.actions}>
-                      {pending ? (
+                      {pending ||
+                      (row.role === "MANAGER" &&
+                        !row.isCreator &&
+                        row.id !== current) ? (
                         <DropdownMenu.Root>
                           <DropdownMenu.Trigger
                             aria-label={"Actions for " + row.name}
@@ -182,23 +187,38 @@ export function Team({
                               collisionPadding={12}
                               sideOffset={4}
                             >
-                              <DropdownMenu.Item
-                                onSelect={() =>
-                                  setTask({ kind: "resend", invite: row })
-                                }
-                              >
-                                <Send />
-                                Resend invitation
-                              </DropdownMenu.Item>
-                              <DropdownMenu.Item
-                                className="border-t text-destructive"
-                                onSelect={() =>
-                                  setTask({ kind: "revoke", invite: row })
-                                }
-                              >
-                                <UserMinus />
-                                Revoke invitation
-                              </DropdownMenu.Item>
+                              {pending ? (
+                                <>
+                                  <DropdownMenu.Item
+                                    onSelect={() =>
+                                      setTask({ kind: "resend", invite: row })
+                                    }
+                                  >
+                                    <Send />
+                                    Resend invitation
+                                  </DropdownMenu.Item>
+                                  <DropdownMenu.Item
+                                    className="border-t text-destructive"
+                                    onSelect={() =>
+                                      setTask({ kind: "revoke", invite: row })
+                                    }
+                                  >
+                                    <UserMinus />
+                                    Revoke invitation
+                                  </DropdownMenu.Item>
+                                </>
+                              ) : (
+                                <DropdownMenu.Item
+                                  className="text-destructive"
+                                  onSelect={() => {
+                                    setToast("");
+                                    setRemoving(row);
+                                  }}
+                                >
+                                  <UserMinus />
+                                  Remove Manager
+                                </DropdownMenu.Item>
+                              )}
                             </DropdownMenu.Content>
                           </DropdownMenu.Portal>
                         </DropdownMenu.Root>
@@ -221,15 +241,34 @@ export function Team({
               height={132}
               unoptimized
             />
-            <h2>Planning is better together</h2>
+            <h2>Plan together</h2>
             <p>
-              Invite trusted family members to help organize your wedding
-              celebrations.
+              Invite family members or trusted friends to help manage your
+              wedding.
             </p>
             {invite}
           </div>
         )}
       </section>
+      {removing && (
+        <RemoveDialog
+          member={removing}
+          close={() => setRemoving(null)}
+          done={(removed) => {
+            if (removed)
+              setToast(
+                <>
+                  <strong className="block">
+                    Manager removed successfully
+                  </strong>
+                  {removing.name} no longer has access to this wedding.
+                </>,
+              );
+            setRemoving(null);
+            router.refresh();
+          }}
+        />
+      )}
       {task && (
         <InviteDialog
           task={task}
@@ -245,7 +284,7 @@ export function Team({
       {toast && (
         <div role="status" className={s.toast}>
           <CircleCheck />
-          {toast}
+          <div>{toast}</div>
           <button aria-label="Dismiss" onClick={() => setToast("")}>
             <X size={17} />
           </button>

@@ -71,6 +71,18 @@ export async function currentWedding(
     _id: user.weddingId,
     status: "ACTIVE",
   }).lean();
+  // Removal advances the root revision. Check membership after reading it
+  // so a request authenticated just before removal cannot use the new revision.
+  if (
+    user.role === "MANAGER" &&
+    !(await User.exists({
+      _id: user.id,
+      weddingId: user.weddingId,
+      role: "MANAGER",
+      status: "ACTIVE",
+    }))
+  )
+    return null;
   return record ? publicWedding(record) : null;
 }
 

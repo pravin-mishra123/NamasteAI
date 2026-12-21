@@ -8,13 +8,14 @@ import { readJson, responses } from "@/server/http/json";
 import { inviteInput } from "@/lib/contracts/organizers";
 import { currentWedding } from "../wedding/workspace";
 import { roster, historyPage, manage, type Command } from "./team";
+import { removeManager } from "./remove";
 const pagination = z.object({
   page: z.coerce.number().int().min(1).max(1000000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 export async function organizers(
   request: Request,
-  action: "list" | "history" | "create" | "resend" | "revoke",
+  action: "list" | "history" | "create" | "resend" | "revoke" | "remove",
   id?: string,
 ) {
   const { fail, ok, noContent, list } = responses();
@@ -38,7 +39,24 @@ export async function organizers(
       return fail(403, "FORBIDDEN", "An active wedding is required.");
     if (action === "list") return ok(await roster(user.weddingId));
     if (user.role !== "ADMIN")
-      return fail(403, "FORBIDDEN", "Only Admins can manage invitations.");
+      return fail(403, "FORBIDDEN", "Only Admins can manage organizers.");
+    if (action === "remove") {
+      const missing = () => fail(404, "NOT_FOUND", "Manager not found.");
+      if (!id || !/^[a-f0-9]{24}$/.test(id)) return missing();
+      const tag = request.headers.get("if-match")?.trim();
+      if (!tag)
+        return fail(
+          428,
+          "PRECONDITION_REQUIRED",
+          "Load the organizer list before removing a Manager.",
+        );
+      const result = await removeManager(user, id, tag);
+      if (result === "denied")
+        return fail(403, "FORBIDDEN", "Admin access required.");
+      if (result === "stale")
+        return fail(412, "MEMBERSHIP_CHANGED", "Refresh the organizer list.");
+      return result === "removed" ? noContent() : missing();
+    }
     if (action === "history") {
       const query = pagination.safeParse(
         Object.fromEntries(new URL(request.url).searchParams),

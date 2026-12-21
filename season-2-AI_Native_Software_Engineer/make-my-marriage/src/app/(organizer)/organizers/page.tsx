@@ -3,7 +3,7 @@ import { redirect, notFound } from "next/navigation";
 import { Navigation } from "@/features/wedding/navigation";
 import layout from "@/features/wedding/overview.module.css";
 import { Team } from "@/features/organizers/team";
-import { currentAccount } from "@/server/auth/session";
+import { workspaceAccount } from "@/server/auth/workspace";
 import { currentWedding } from "@/server/modules/wedding/workspace";
 import { roster, pending } from "@/server/modules/organizers/team";
 export const metadata = {
@@ -11,8 +11,7 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 export default async function Organizers() {
-  const user = await currentAccount();
-  if (!user) redirect("/login");
+  const user = await workspaceAccount();
   if (!user.weddingId) redirect("/onboarding");
   const wedding = await currentWedding(user);
   if (!wedding) notFound();

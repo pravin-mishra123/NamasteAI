@@ -10,7 +10,6 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { eventTag, type EventData } from "@/lib/contracts/events";
-import { finishAuthChange } from "@/features/auth/session-sync";
 import { Modal } from "./modal";
 import { eventPath } from "./calendar-links";
 import { eventTimes } from "./time";
@@ -98,7 +97,8 @@ export function EventActions({
           ? undefined
           : JSON.stringify({ status: restoring ? "UPCOMING" : "CANCELLED" }),
       });
-      if (response.status === 401) return finishAuthChange("/login");
+      if (response.status === 401)
+        return window.location.replace("/access-check");
       if (response.status === 409 && deleting) {
         const result = await response.json();
         if (result.error?.code === "EVENT_LINKED") {

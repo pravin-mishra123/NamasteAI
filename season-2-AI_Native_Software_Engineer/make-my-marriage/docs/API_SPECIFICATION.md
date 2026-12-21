@@ -142,6 +142,15 @@ Consume invite after explicit confirmation. Input: object (token, freshPassword)
 
 Remove manager and revoke access. Input: none. Output: no body.
 
+Phase 3 uses the active Manager's account ID scoped to the Admin's wedding.
+Require If-Match with the quoted joinedAt timestamp (or "legacy" for
+memberships without an invitation). A missing or blank header returns 428
+PRECONDITION_REQUIRED. A stale tag returns 412 MEMBERSHIP_CHANGED.
+Missing, removed and out-of-scope targets return 404. Removal invalidates all
+sessions and advances the wedding revision to reject concurrent stale writes.
+GET /api/v1/auth/me returns 401 ACCESS_REVOKED for a removed session until
+expiry. A normal sign-out clears the cookie and returns to login.
+
 ### 05 Events
 
 **GET /api/v1/events** — O · 200

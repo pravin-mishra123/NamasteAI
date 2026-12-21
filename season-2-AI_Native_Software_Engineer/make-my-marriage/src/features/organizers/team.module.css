@@ -108,6 +108,10 @@
 .directory {
   overflow: hidden;
 }
+.directory .actions button {
+  width: 44px;
+  height: 44px;
+}
 .directory table {
   width: 100%;
   text-align: left;
@@ -335,7 +339,7 @@
     justify-content: space-between;
   }
   .directory td:first-child {
-    padding: 0 30px 14px 0;
+    padding: 0 40px 14px 0;
     border-bottom: 1px solid #eee7e4;
     margin-bottom: 5px;
   }

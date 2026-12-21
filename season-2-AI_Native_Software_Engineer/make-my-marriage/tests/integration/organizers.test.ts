@@ -11,7 +11,12 @@ import {
 } from "@/server/auth/session";
 import { POST as preview } from "@/app/api/v1/public/organizer-invitations/preview/route";
 import { POST as accept } from "@/app/api/v1/organizers/accept/route";
-import { User } from "@/server/modules/auth/models";
+import { User, Session } from "@/server/modules/auth/models";
+import { DELETE as removeManager } from "@/app/api/v1/organizers/[id]/route";
+import { GET as me } from "@/app/api/v1/auth/me/route";
+import { GET as wedding } from "@/app/api/v1/wedding/route";
+import { GET as events } from "@/app/api/v1/events/route";
+import { membershipTag } from "@/lib/contracts/organizers";
 import { createWedding } from "@/server/modules/wedding/workspace";
 import { Invitation, InviteMail } from "@/server/modules/organizers/models";
 import { GET as roster } from "@/app/api/v1/organizers/route";
@@ -406,6 +411,150 @@ test("an expired first-attempt window stops delivery even after lease recovery",
   ).toBe(1);
 });
 
+function remove(id: string, tag?: string, source = origin) {
+  return removeManager(
+    new Request(origin + "/api/v1/organizers/" + id, {
+      method: "DELETE",
+      headers: { origin: source, ...(tag ? { "If-Match": tag } : {}) },
+    }),
+    { params: Promise.resolve({ id }) },
+  );
+}
+
+test("only same-wedding Admins can remove active Managers", async () => {
+  const owner = await admin("remove-owner@example.com");
+  const other = await admin("remove-other@example.com");
+  const manager = await sign("remove-target@example.com");
+  const id = manager.account.id;
+  await User.updateOne(
+    { _id: id },
+    { $set: { weddingId: owner.id, role: "MANAGER" } },
+  );
+  const legacy = membershipTag(null);
+  expect((await remove(id, legacy)).status).toBe(404);
+  token = undefined;
+  expect((await remove(id)).status).toBe(401);
+  token = manager.token;
+  expect((await remove(id)).status).toBe(403);
+  token = owner.token;
+  expect((await remove((await findAccount(token))!.id, legacy)).status).toBe(
+    403,
+  );
+  expect((await remove("invalid")).status).toBe(404);
+  expect((await remove(id, undefined, "https://example.org")).status).toBe(403);
+  expect((await remove(id, membershipTag("older"))).status).toBe(412);
+  expect((await findAccount(manager.token))?.weddingId).toBe(owner.id);
+  await User.updateOne({ _id: id }, { $set: { role: "ADMIN" } });
+  expect((await remove(id, legacy)).status).toBe(404);
+  expect((await findAccount(other.token))?.role).toBe("ADMIN");
+}, 30000);
+
+test("removal requires the current membership tag after a Manager rejoins", async () => {
+  const owner = await admin("rejoin-owner@example.com");
+  const email = "rejoining@example.com";
+  const manager = await sign(email);
+  const id = manager.account.id;
+  await User.updateOne(
+    { _id: id },
+    { $set: { weddingId: owner.id, role: "MANAGER" } },
+  );
+  const previous = membershipTag(null);
+  expect((await remove(id, previous)).status).toBe(204);
+  const { link } = await issue(email);
+  token = (await login({ email, password: "a long test passphrase" }))!.token;
+  const joined = await requestJoin(link, true, "new password for rejoining");
+  expect(joined.status).toBe(200);
+  token = owner.token;
+  const missing = await remove(id);
+  expect(missing.status).toBe(428);
+  expect((await missing.json()).error.code).toBe("PRECONDITION_REQUIRED");
+  expect((await remove(id, "   ")).status).toBe(428);
+  expect((await remove(id, previous)).status).toBe(412);
+  expect(
+    (await findAccount(joined.cookies.get(cookieName)!.value))?.weddingId,
+  ).toBe(owner.id);
+  const { data } = await (await roster(new Request(url))).json();
+  const current = data.find((member: { id: string }) => member.id === id);
+  expect((await remove(id, membershipTag(current.joinedAt))).status).toBe(204);
+}, 30000);
+
+test("removal revokes every session, preserves history and unassigns only this wedding's records", async () => {
+  const email = "team-member@example.com",
+    password = "a long signup password";
+  const owner = await admin("team-admin@example.com");
+  const { link, id: inviteId } = await issue(email);
+  const user = (await signup({
+    name: "Manager",
+    email,
+    password,
+    invitationToken: link,
+  }))!;
+  token = user.token;
+  const accepted = await requestJoin(link, true);
+  const first = accepted.cookies.get(cookieName)!.value;
+  const second = (await login({ email, password }))!;
+  const id = user.account.id,
+    uid = new mongoose.Types.ObjectId(id),
+    weddingId = new mongoose.Types.ObjectId(owner.id);
+  const tasks = mongoose.connection.collection("tasks"),
+    records = mongoose.connection.collection("events");
+  const task = await tasks.insertOne({
+    weddingId,
+    assigneeId: uid,
+    title: "Keep",
+  });
+  const outside = await tasks.insertOne({
+    weddingId: new mongoose.Types.ObjectId(),
+    assigneeId: uid,
+  });
+  const event = await records.insertOne({
+    weddingId,
+    coordinatorId: uid,
+    createdBy: { userId: uid },
+    name: "Keep",
+  });
+  token = owner.token;
+  const tag = membershipTag(
+    (await Invitation.findById(inviteId))!.acceptedAt!.toISOString(),
+  );
+  const attempts = await Promise.all([remove(id, tag), remove(id, tag)]);
+  expect(attempts.map((r) => r.status).sort()).toEqual([204, 404]);
+  expect(await tasks.findOne({ _id: task.insertedId })).toMatchObject({
+    title: "Keep",
+  });
+  expect(await tasks.findOne({ _id: task.insertedId })).not.toHaveProperty(
+    "assigneeId",
+  );
+  expect(await tasks.findOne({ _id: outside.insertedId })).toMatchObject({
+    assigneeId: uid,
+  });
+  const kept = await records.findOne({ _id: event.insertedId });
+  expect(kept).toMatchObject({ name: "Keep", createdBy: { userId: uid } });
+  expect(kept).not.toHaveProperty("coordinatorId");
+  expect((await Invitation.findById(inviteId))?.status).toBe("ACCEPTED");
+  expect((await (await roster(new Request(url))).json()).data).toHaveLength(1);
+  expect((await create(email)).status).toBe(201);
+  for (token of [first, second.token]) {
+    expect(await findAccount(token)).toBeNull();
+    expect((await (await me()).json()).error.code).toBe("ACCESS_REVOKED");
+    expect((await wedding()).status).toBe(401);
+    expect((await events(new Request(origin + "/api/v1/events"))).status).toBe(
+      401,
+    );
+    expect((await roster(new Request(url))).status).toBe(401);
+  }
+  const fresh = (await login({ email, password }))!;
+  expect(fresh.account).toMatchObject({ role: null, weddingId: null });
+  token = fresh.token;
+  expect((await requestJoin(link)).status).toBe(404);
+  expect((await wedding()).status).toBe(403);
+  await Session.updateOne(
+    { tokenHash: digest(token) },
+    { $set: { expiresAt: new Date(0) } },
+  );
+  expect((await (await me()).json()).error.code).toBe("SESSION_EXPIRED");
+}, 30000);
+
 test("organizer requests share a per-account minute window across reads and writes", async () => {
   const owner = await admin("bucket@example.com");
   const other = await admin("independent@example.com");
@@ -426,6 +575,7 @@ test("organizer requests share a per-account minute window across reads and writ
       await GET(new Request(url)),
       await action(data.id),
       await create("blocked@example.com"),
+      await remove(new mongoose.Types.ObjectId().toString()),
     ]) {
       expect(response.status).toBe(429);
       expect(response.headers.get("Retry-After")).toBe("50");

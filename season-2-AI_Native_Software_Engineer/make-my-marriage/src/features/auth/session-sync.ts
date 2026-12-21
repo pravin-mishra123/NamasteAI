@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 const changeKey = "mmm:session-change";
+export const sessionEnded = "mmm:session-ended";
 
 export function finishAuthChange(
   destination: "/login" | "/onboarding" | "/dashboard",
@@ -33,18 +34,34 @@ export function useSessionSync(
 ) {
   useEffect(() => {
     let pending: AbortController | undefined;
-    async function check() {
+    async function check(reason?: "storage" | "restore" | "visible") {
       pending?.abort();
       const controller = new AbortController();
       pending = controller;
       const { signal } = controller;
+      // Leave time for the next 15-second poll even if the response stalls.
+      const timeout = window.setTimeout(() => {
+        controller.abort();
+        if (pending === controller) pending = undefined;
+      }, 10000);
       try {
         const response = await fetch("/api/v1/auth/me", {
           cache: "no-store",
           signal,
         });
         if (response.status === 401) {
-          if (!signal.aborted && accountId) window.location.replace("/login");
+          if (!accountId || signal.aborted) return;
+          const { error } = await response.json();
+          if (signal.aborted) return;
+          window.dispatchEvent(new Event(sessionEnded));
+          window.location.replace(
+            error.code === "ACCESS_REVOKED"
+              ? "/access-revoked"
+              : error.code === "SESSION_EXPIRED" ||
+                  (weddingId && reason !== "storage")
+                ? "/session-expired"
+                : "/login",
+          );
           return;
         }
         if (!response.ok) return;
@@ -59,13 +76,23 @@ export function useSessionSync(
         }
       } catch {
         // An interrupted request or a network failure does not imply logout.
+      } finally {
+        window.clearTimeout(timeout);
+        if (pending === controller) pending = undefined;
       }
     }
     const unsubscribe = subscribeToSessionChanges(check);
+    // An Admin may remove a Manager from a different device.
+    const interval = weddingId
+      ? window.setInterval(() => {
+          if (!document.hidden && !pending) void check();
+        }, 15000)
+      : undefined;
     // A cached route may have been rendered before the latest cookie change.
     void check();
     return () => {
       pending?.abort();
+      window.clearInterval(interval);
       unsubscribe();
     };
   }, [accountId, weddingId]);

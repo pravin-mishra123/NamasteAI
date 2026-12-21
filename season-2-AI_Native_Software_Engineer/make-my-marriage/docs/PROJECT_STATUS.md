@@ -1,15 +1,15 @@
 # Make My Marriage project status
 
-Last updated 2026-12-21
+Last updated 2026-12-22
 
 ## Current status
 
 Wedding creation, onboarding, the organizer overview (Phase 1) and wedding
 events (Phases 1 through 3) are complete. The calendar and event lifecycle
-changes passed organizer QA. Organizer Management Phases 1 and 2 are complete.
-Invitation acceptance passed code review and manual QA after the fixes below.
-Phase 3 covers Manager removal and access revocation. Live invitation delivery
-and the deployed retry schedule still need verification.
+changes passed organizer QA. Organizer Management Phases 1 through 3 are
+complete. Live invitation delivery and acceptance were verified using the
+Resend test sender. The deployed retry schedule still needs verification.
+Phase 4 is planned for creator-only promotion and demotion of one co-Admin.
 Retries reuse the original event, and changes to wedding settings require
 organizers to review the time zone before saving a new event.
 
@@ -30,7 +30,7 @@ The overview links to the schedule and displays the total number of events.
 Login, logout and wedding creation update other open tabs. The homepage workspace
 remains a demo. Guest invitations, publishing and dashboard metrics are pending.
 Admins can [manage organizers](http://localhost:3000/organizers), invite
-Managers and resend or revoke pending invitations. Managers can view the
+Managers, remove active Managers and resend or revoke pending invitations. Managers can view the
 active roster only. Invited Managers can open their emailed link, sign in
 or create an account, and confirm that they want to join the wedding.
 
@@ -297,3 +297,44 @@ or create an account, and confirm that they want to join the wedding.
 - Manual QA is complete. Live email delivery remains unverified. Manager
   removal and access revocation remain in Phase 3. Password recovery remains
   deferred to V2.
+
+## 2026-12-21 — Organizer Management Phase 3
+
+- Implemented Admin-only Manager removal, confirmation, progress, retry,
+  success, stale membership and empty states from the 21 Stitch screens.
+  The access notice reuses the existing revoked-invitation illustration.
+- One transaction clears membership, invalidates sessions, unassigns matching
+  task and event links and retains shared records, authorship and invitation
+  history. Removed users can sign in again and receive a new invitation.
+- Server authorization changes at commit. Visible workspace tabs check every
+  15 seconds and on restore or return. Revocation and session expiry have
+  separate notices without wedding details.
+- Integration tests cover authorization, cross-wedding isolation, concurrent
+  removals, stale confirmations, session revocation and record preservation.
+  Chrome tested separate Admin and Manager sessions with disposable data,
+  cancellation, offline retry, removal, dashboard denial and the access
+  notices. Checked widths of 320, 390, 768 and 1440 pixels.
+- Confirmed that an unsaved event edit does not block revocation and that
+  an expired session opens the separate expiry notice. Formatting, lint,
+  type checks, 26 unit tests, 26 integration tests and production build passed.
+- Phase 3 review fixes require the current membership tag on removal. Missing
+  tags return 428 and stale tags return 412 after a Manager rejoins. Session
+  checks time out after 10 seconds so the next poll can retry without logout.
+- Removal tests used disposable accounts. Task assignment UI belongs to
+  the future task feature.
+
+## 2026-12-22 — Organizer Management Phase 3 complete
+
+- Resolved both removal review findings. Chrome confirmed that a stalled
+  session check timed out without logging the user out and the next poll
+  detected removal.
+- Fixed signup after development server reloads by refreshing the cached
+  Mongoose session schema. Added a regression test. Formatting, lint, type
+  checks, 27 unit tests, 26 integration tests and production build passed.
+- A real invitation reached the Resend account inbox. The recipient signed
+  up with the invited address and accepted. MongoDB confirmed active Manager
+  membership in the intended wedding. Delivery to other addresses still
+  requires a verified sender domain.
+- Invitation signup can still create an account with a different email.
+  Acceptance blocks that account. Earlier validation and clearer delivery
+  failure feedback remain open improvements.

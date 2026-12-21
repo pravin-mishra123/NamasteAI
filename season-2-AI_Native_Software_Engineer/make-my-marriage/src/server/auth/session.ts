@@ -52,6 +52,20 @@ export async function findAccount(token?: string) {
 export async function currentAccount() {
   return findAccount((await cookies()).get(cookieName)?.value);
 }
+// Only classify a cookie after authentication has failed. Never return
+// account or wedding details for a revoked session.
+export async function sessionFailure() {
+  const raw = (await cookies()).get(cookieName)?.value;
+  if (!raw || !/^[-\w]{43}$/.test(raw)) return "INVALID_SESSION";
+  await connectDatabase();
+  const record = await Session.findOne({ tokenHash: digest(raw) })
+    .select("revocationReason expiresAt")
+    .lean();
+  if (!record || record.expiresAt <= new Date()) return "SESSION_EXPIRED";
+  return record.revocationReason === "MANAGER_REMOVED"
+    ? "ACCESS_REVOKED"
+    : "INVALID_SESSION";
+}
 export async function revokeSession(token: string, session?: ClientSession) {
   await connectDatabase();
   return Session.updateOne(

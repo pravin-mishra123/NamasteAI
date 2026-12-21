@@ -20,7 +20,6 @@ import {
   weddingPatch,
   type WeddingData,
 } from "@/lib/contracts/wedding";
-import { finishAuthChange } from "@/features/auth/session-sync";
 import { countdown } from "./countdown";
 import { Navigation } from "./navigation";
 import { useHydrated } from "./use-hydrated";
@@ -181,7 +180,8 @@ export function Overview({ user, initial, status, eventCount }: Props) {
         },
         body: JSON.stringify(parsed.data),
       });
-      if (response.status === 401) return finishAuthChange("/login");
+      if (response.status === 401)
+        return window.location.replace("/access-check");
       if (response.status === 412) {
         setError(
           "This wedding changed in another tab. Reload the page to see the latest details before editing again.",

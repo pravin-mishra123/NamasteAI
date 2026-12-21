@@ -32,3 +32,6 @@ export type Invite = {
   createdAt: string;
   expiresAt: string;
 };
+export function membershipTag(joinedAt: string | null) {
+  return JSON.stringify(joinedAt ?? "legacy");
+}

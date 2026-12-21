@@ -81,7 +81,7 @@ export function InviteDialog({
         body: parsed ? JSON.stringify(parsed.data) : undefined,
       });
       if (res.status === 401) {
-        window.location.replace("/login");
+        window.location.replace("/access-check");
         return;
       }
       if (res.ok) {

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { countEvents } from "@/server/modules/events/schedule";
-import { currentAccount } from "@/server/auth/session";
+import { workspaceAccount } from "@/server/auth/workspace";
 import {
   currentWedding,
   websiteStatus,
@@ -13,8 +13,7 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 export default async function Dashboard() {
-  const user = await currentAccount();
-  if (!user) redirect("/login");
+  const user = await workspaceAccount();
   if (!user.weddingId) redirect("/onboarding");
   const wedding = await currentWedding(user);
   if (!wedding)
