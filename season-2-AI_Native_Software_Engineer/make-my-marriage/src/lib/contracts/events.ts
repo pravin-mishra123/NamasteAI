@@ -71,6 +71,7 @@ export type EventData = EventInput & {
   id: string;
   revision: number;
   status: "UPCOMING" | "COMPLETED" | "CANCELLED";
+  canReactivate: boolean;
   published: boolean;
 };
 const positive = z
@@ -92,7 +93,7 @@ export function eventTag(
 }
 const location = eventFields.location.shape;
 export const eventPatch = z.union([
-  z.strictObject({ status: z.literal("CANCELLED") }),
+  z.strictObject({ status: z.enum(["CANCELLED", "UPCOMING"]) }),
   z
     .strictObject({
       name: eventFields.name,

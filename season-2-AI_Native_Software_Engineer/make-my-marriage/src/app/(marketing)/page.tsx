@@ -5,6 +5,8 @@ import { Navigation, Footer, Hero, Closing } from "@/features/homepage/landing";
 import { Workspace } from "@/features/homepage/workspace";
 import { Planning, GuestExperience } from "@/features/homepage/showcase";
 import "./homepage.css";
+import { currentAccount } from "@/server/auth/session";
+import { HomeSessionSync } from "@/features/auth/session-sync";
 
 export const metadata: Metadata = {
   title: {
@@ -14,18 +16,25 @@ export const metadata: Metadata = {
     "Plan your wedding together. Organize ceremonies, assign tasks, record expenses and collect household RSVPs in one shared wedding workspace.",
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const user = await currentAccount();
+  const action = user
+    ? user.weddingId
+      ? { href: "/dashboard", label: "Go to dashboard" }
+      : { href: "/onboarding", label: "Continue setup" }
+    : null;
   return (
     <div className="homepage" id="top">
-      <Navigation />
+      <HomeSessionSync />
+      <Navigation action={action} />
       <main>
-        <Hero />
+        <Hero action={action} />
         <Workspace />
         <Planning />
         <GuestExperience />
-        <Closing />
+        <Closing action={action} />
       </main>
-      <Footer />
+      <Footer action={action} />
     </div>
   );
 }

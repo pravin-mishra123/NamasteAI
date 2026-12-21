@@ -13,6 +13,7 @@ import {
 import type { EventData } from "@/lib/contracts/events";
 import { zoneLabel, eventTimes, statusLabels } from "./time";
 import { EventActions } from "./actions";
+import { eventPath } from "./calendar-links";
 import { EventSuccess } from "./success";
 import styles from "./events.module.css";
 import ui from "./manage.module.css";
@@ -58,11 +59,17 @@ export function Details({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <a className={styles.primary} href={"/events/" + event.id + "/edit"}>
-            <Pencil size={16} />
-            Edit Event
-          </a>
+          {status === "UPCOMING" && (
+            <a
+              className={styles.primary}
+              href={eventPath(backHref, event.id + "/edit")}
+            >
+              <Pencil size={16} />
+              Edit Event
+            </a>
+          )}
           <EventActions
+            backHref={backHref}
             details
             event={event}
             timezone={timezone}
@@ -73,8 +80,15 @@ export function Details({
       {status === "CANCELLED" && (
         <p className="mb-5 flex items-center gap-3 rounded-xl bg-red-50 p-4 text-destructive">
           <CircleX className="shrink-0" />
-          This event has been cancelled and is no longer part of the active
-          wedding schedule.
+          {event.canReactivate
+            ? "This event is cancelled. Choose Reactivate event from the actions menu to return it to the schedule and edit it."
+            : "This event was cancelled and its scheduled time has passed."}
+        </p>
+      )}
+      {status === "COMPLETED" && (
+        <p className="mb-5 rounded-xl bg-muted p-4 text-muted-foreground">
+          This event has ended. Its details are saved for your records and can
+          no longer be edited.
         </p>
       )}
       <section className="relative overflow-hidden">

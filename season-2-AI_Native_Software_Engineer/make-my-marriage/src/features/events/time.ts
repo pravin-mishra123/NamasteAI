@@ -16,14 +16,18 @@ export const statusLabels = {
 export function eventUrl(
   q: string,
   status: string,
-  page = 1,
-  eventId?: string,
+  {
+    page = 1,
+    eventId,
+    calendarDate,
+  }: { page?: number; eventId?: string; calendarDate?: string } = {},
 ) {
   const path = eventId ? "/events/" + encodeURIComponent(eventId) : "/events";
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (status) params.set("status", status);
   if (page > 1) params.set("page", String(page));
+  if (calendarDate) params.set("date", calendarDate);
   return params.size ? path + "?" + params : path;
 }
 export function eventTimes(event: EventData, timeZone: string) {

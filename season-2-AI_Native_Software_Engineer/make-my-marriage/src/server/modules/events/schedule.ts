@@ -8,12 +8,25 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { EventData, EventInput, EventQuery } from "@/lib/contracts/events";
 import { WeddingEvent, type EventRecord } from "./model";
 
-function clock(timezone: string) {
+export function clock(timezone: string) {
   const now = new Date();
   const today = Temporal.Instant.fromEpochMilliseconds(now.getTime())
     .toZonedDateTimeISO(timezone)
     .startOfDay();
   return { now, midnight: new Date(today.epochMilliseconds) };
+}
+export function eventState(
+  { status, startsAt, endsAt }: EventRecord,
+  at: ReturnType<typeof clock>,
+): Pick<EventData, "status" | "canReactivate"> {
+  const ended =
+    status === "COMPLETED" ||
+    (endsAt ? endsAt <= at.now : startsAt < at.midnight);
+  return {
+    status:
+      status === "CANCELLED" ? "CANCELLED" : ended ? "COMPLETED" : "UPCOMING",
+    canReactivate: status === "CANCELLED" && !ended,
+  };
 }
 export function publicEvent(
   record: EventRecord & { _id: Types.ObjectId; __v: number },
@@ -27,7 +40,6 @@ export function publicEvent(
     location,
     dressCode,
     description,
-    status,
     published,
   } = record;
   if (!location) throw new Error("Missing event location");
@@ -45,25 +57,18 @@ export function publicEvent(
     },
     dressCode: dressCode ?? undefined,
     description: description ?? undefined,
-    status:
-      status === "CANCELLED"
-        ? "CANCELLED"
-        : status === "COMPLETED" ||
-            (endsAt ? endsAt <= at.now : startsAt < at.midnight)
-          ? "COMPLETED"
-          : "UPCOMING",
+    ...eventState(record, at),
     published,
   };
 }
 export function countEvents(weddingId: string) {
   return WeddingEvent.countDocuments({ weddingId }).exec();
 }
-export async function listEvents(
-  wedding: WeddingData,
-  { page, limit, q, status }: EventQuery,
+export function eventFilter(
+  weddingId: string,
+  { q, status }: EventQuery,
+  at: ReturnType<typeof clock>,
 ) {
-  const at = clock(wedding.timezone);
-  const query = { weddingId: wedding.id };
   const search = q
     ? new RegExp(q.replace(/[.*+?^{}$()|[\]\\]/g, "\\$&"), "i")
     : null;
@@ -74,8 +79,8 @@ export async function listEvents(
       { endsAt: null, startsAt: { $lt: at.midnight } },
     ],
   };
-  const filter = {
-    ...query,
+  return {
+    weddingId,
     ...(search
       ? { $or: [{ name: search }, { "location.venueName": search }] }
       : {}),
@@ -87,6 +92,11 @@ export async function listEvents(
           ? { status: "UPCOMING" as const, $nor: [completed] }
           : {}),
   };
+}
+export async function listEvents(wedding: WeddingData, query: EventQuery) {
+  const { page, limit } = query;
+  const at = clock(wedding.timezone);
+  const filter = eventFilter(wedding.id, query, at);
   const [records, total] = await Promise.all([
     WeddingEvent.find(filter)
       .sort({ startsAt: 1, _id: 1 })

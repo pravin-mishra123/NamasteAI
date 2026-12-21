@@ -4,14 +4,19 @@ import { useRouter } from "next/navigation";
 import { Search, SlidersHorizontal, X, RotateCcw } from "lucide-react";
 import { Modal } from "./modal";
 import { eventUrl, statusLabels } from "./time";
+import { calendarUrl } from "./calendar-links";
 import styles from "./manage.module.css";
 
 export function Filters({
   query,
   status: initialStatus,
+  date,
+  listDate,
 }: {
   query: string;
   status: string;
+  date?: string;
+  listDate?: string;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
@@ -19,12 +24,22 @@ export function Filters({
   const [draft, setDraft] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  function navigate(term: string, filter: string) {
+    const url = date
+      ? calendarUrl(
+          new URLSearchParams(window.location.search).get("date") || date,
+          term.trim(),
+          filter,
+        )
+      : eventUrl(term.trim(), filter, { calendarDate: listDate });
+    router.replace(url, { scroll: false });
+  }
   useEffect(() => () => clearTimeout(timer.current), []);
   function search(value: string) {
     setText(value);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      router.replace(eventUrl(value.trim(), status), { scroll: false });
+      navigate(value, status);
     }, 400);
   }
   function apply(value: string, term = text) {
@@ -32,7 +47,7 @@ export function Filters({
     setText(term);
     setStatus(value);
     setDraft(null);
-    router.replace(eventUrl(term.trim(), value), { scroll: false });
+    navigate(term, value);
   }
   return (
     <div className={styles.filters}>

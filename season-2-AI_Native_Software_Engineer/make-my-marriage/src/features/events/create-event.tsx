@@ -58,8 +58,12 @@ const suggestions = [
 type EventContext = Pick<WeddingData, "id" | "timezone" | "revision">;
 export function CreateEvent({
   initial,
+  date,
+  returnTo,
   event,
 }: {
+  returnTo: string;
+  date?: string;
   initial: EventContext;
   event?: EventData;
 }) {
@@ -86,7 +90,7 @@ export function CreateEvent({
   } = useForm({
     resolver: zodResolver(schema),
     mode: "onTouched",
-    defaultValues: event ? editDefaults(event, timezone) : { end: "" },
+    defaultValues: event ? editDefaults(event, timezone) : { date, end: "" },
   });
   useEffect(() => {
     if (!event || !isDirty) return;
@@ -147,7 +151,11 @@ export function CreateEvent({
           leaving.current = true;
           return finishAuthChange("/login");
         }
-        if (result.status === 412 || result.status === 404) {
+        if (
+          result.status === 409 ||
+          result.status === 412 ||
+          result.status === 404
+        ) {
           setConflict(true);
           return;
         }
@@ -159,7 +167,7 @@ export function CreateEvent({
         }
         leaving.current = true;
         notifyEvent("updated");
-        window.location.replace("/events/" + event.id);
+        window.location.replace(returnTo);
         return;
       }
       const body = JSON.stringify(input);
@@ -205,12 +213,8 @@ export function CreateEvent({
         return;
       }
       if (response.status === 201) {
-        try {
-          sessionStorage.setItem("mmm:event-created", "1");
-        } catch {
-          /* Feedback is optional when storage is blocked. */
-        }
-        window.location.replace("/events");
+        notifyEvent("created");
+        window.location.replace(returnTo);
         return;
       }
       setError("root", {
@@ -252,8 +256,8 @@ export function CreateEvent({
       )}
       {conflict && (
         <div role="alert" className={ui.warning}>
-          This event or wedding was updated by another organizer. Reload the
-          latest details before saving your changes.{" "}
+          The event status or wedding details have changed. Reload the latest
+          details before saving your changes.{" "}
           <button
             onClick={() => {
               leaving.current = true;
@@ -441,7 +445,7 @@ export function CreateEvent({
         )}
         <div className="mt-6 flex items-center justify-end gap-3 border-t pt-6">
           <a
-            href={event ? "/events/" + event.id : "/events"}
+            href={returnTo}
             className="rounded-lg border px-5 py-3 font-medium hover:bg-muted"
           >
             Cancel

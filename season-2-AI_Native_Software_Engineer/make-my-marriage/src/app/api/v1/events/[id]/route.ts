@@ -62,6 +62,12 @@ async function handle(
           "EVENT_CHANGED",
           "The wedding or event changed. Reload the latest details before continuing.",
         );
+      case "locked":
+        return fail(
+          409,
+          "EVENT_STATE_CONFLICT",
+          "This action is unavailable for the event’s current status. Reload the event to see the available actions.",
+        );
       case "invalid":
         return fail(
           422,

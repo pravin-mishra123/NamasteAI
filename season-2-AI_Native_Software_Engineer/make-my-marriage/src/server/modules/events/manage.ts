@@ -4,7 +4,13 @@ import { eventTag, type EventPatch } from "@/lib/contracts/events";
 import type { WeddingData } from "@/lib/contracts/wedding";
 import { Wedding } from "../wedding/models";
 import { WeddingEvent } from "./model";
-import { publicEvent, retiredKey, retiredKeys } from "./schedule";
+import {
+  clock,
+  eventState,
+  publicEvent,
+  retiredKey,
+  retiredKeys,
+} from "./schedule";
 
 export function validEventId(id: string) {
   return /^[a-f0-9]{24}$/i.test(id);
@@ -64,6 +70,12 @@ export async function changeEvent(
     if (!current) return { kind: "missing" } as const;
     if (eventTag({ id, revision: current.__v }, wedding.revision) !== tag)
       return { kind: "stale" } as const;
+    if (patch) {
+      const state = eventState(current, clock(wedding.timezone));
+      const restoring = "status" in patch && patch.status === "UPCOMING";
+      if (restoring ? !state.canReactivate : state.status !== "UPCOMING")
+        return { kind: "locked" } as const;
+    }
     const claim = await Wedding.updateOne(
       { _id: weddingId, status: "ACTIVE", __v: wedding.revision },
       { $inc: { eventSequence: 1 } },
@@ -86,7 +98,7 @@ export async function changeEvent(
     const set: Record<string, string | boolean> = {},
       unset: Record<string, 1> = {};
     if ("status" in patch) {
-      set.status = "CANCELLED";
+      set.status = patch.status;
       set.published = false;
     } else {
       const start = patch.startsAt

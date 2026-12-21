@@ -1,8 +1,31 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import HomePage from "@/app/(marketing)/page";
 
-const html = renderToStaticMarkup(<HomePage />);
+const account = vi.hoisted(() => vi.fn());
+vi.mock("@/server/auth/session", () => ({ currentAccount: account }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+account.mockResolvedValue(null);
+const html = renderToStaticMarkup(await HomePage());
+
+test.each([
+  [null, "/onboarding", "Continue setup"],
+  ["wedding-id", "/dashboard", "Go to dashboard"],
+])(
+  "homepage shows the signed-in destination for wedding %s",
+  async (weddingId, destination, label) => {
+    account.mockResolvedValueOnce({ weddingId });
+    const signedIn = renderToStaticMarkup(await HomePage());
+    expect(signedIn).not.toMatch(/href="\/(login|signup)"/);
+    for (const section of ["header", "main", "footer"]) {
+      const markup = signedIn
+        .split("<" + section)[1]
+        .split("</" + section + ">")[0];
+      expect(markup).toContain('href="' + destination + '"');
+      expect(markup).toContain(label);
+    }
+  },
+);
 
 test("the public homepage connects visitors to account entry points", () => {
   expect(html).toContain("Make My Marriage");

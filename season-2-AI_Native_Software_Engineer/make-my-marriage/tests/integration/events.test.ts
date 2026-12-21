@@ -9,7 +9,13 @@ import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { GET, POST } from "@/app/api/v1/events/route";
 import { signup } from "@/server/modules/auth/signup";
-import { createWedding, editWedding } from "@/server/modules/wedding/workspace";
+import {
+  createWedding,
+  editWedding,
+  currentWedding,
+} from "@/server/modules/wedding/workspace";
+import { calendarMonth } from "@/server/modules/events/calendar";
+import { eventQuery } from "@/lib/contracts/events";
 import { findAccount } from "@/server/auth/session";
 import { weddingTag } from "@/lib/contracts/wedding";
 import { countEvents } from "@/server/modules/events/schedule";
@@ -127,6 +133,54 @@ test("sessions, origin, wedding isolation, validation, stable pagination and dra
   expect(await countEvents(first.id)).toBe(3);
 }, 30000);
 
+test("calendar isolates weddings and reads the entire local month, including leap day", async () => {
+  const owner = await organizer("calendar@example.com");
+  const wedding = (await currentWedding((await findAccount(owner.token))!))!;
+  const date = "2028-02-14";
+  const read = (query = {}) =>
+    calendarMonth(wedding, date, eventQuery.parse(query));
+  expect((await read()).hasEvents).toBe(false);
+  await add({ name: "January", startsAt: "2028-01-31T18:29:59.999Z" });
+  await add({ name: "First", startsAt: "2028-01-31T18:30:00Z" });
+  await add({ name: "Last", startsAt: "2028-02-29T18:29:59.999Z" });
+  await add({ name: "March", startsAt: "2028-02-29T18:30:00Z" });
+  for (let i = 0; i < 20; i++)
+    expect((await add({ startsAt: "2028-02-14T10:00:00Z" })).status).toBe(201);
+  const month = await read();
+  expect(month.events).toHaveLength(22);
+  expect(month.events[0]).toMatchObject({ date: "2028-02-01", name: "First" });
+  expect(month.events.at(-1)).toMatchObject({
+    date: "2028-02-29",
+    name: "Last",
+  });
+  expect(month.days[0]).toBe("2028-01-30");
+  expect(month.days.at(-1)).toBe("2028-03-04");
+  expect((await read({ q: "garden", status: "UPCOMING" })).events).toHaveLength(
+    22,
+  );
+  const partial = await read({ q: "First" });
+  expect(partial.events).toHaveLength(1);
+  expect(partial.datesWithEvents.sort()).toEqual([
+    "2028-02-01",
+    "2028-02-14",
+    "2028-02-29",
+  ]);
+  expect(await read({ q: "March" })).toMatchObject({
+    events: [],
+    hasEvents: true,
+  });
+  expect(await read({ status: "CANCELLED" })).toMatchObject({
+    events: [],
+    datesWithEvents: expect.arrayContaining(["2028-02-14"]),
+    hasEvents: true,
+  });
+  const other = await organizer("other-calendar@example.com");
+  const second = (await currentWedding((await findAccount(other.token))!))!;
+  expect(await calendarMonth(second, date, eventQuery.parse({}))).toMatchObject(
+    { events: [], hasEvents: false, datesWithEvents: [] },
+  );
+}, 30000);
+
 test("lost responses and concurrent submissions replay only within the same wedding", async () => {
   const first = await organizer("retry@example.com");
   const key = crypto.randomUUID();
@@ -233,6 +287,70 @@ test("event edits enforce ownership, time ordering and concurrent revisions", as
   token = first.token;
   expect((await item(data.id)).status).toBe(200);
 });
+test("only an explicit reactivation unlocks a cancelled event before its end", async () => {
+  await organizer("reactivate@example.com");
+  const { data } = await (await add()).json();
+  const first = eventTag(data, 0);
+  expect((await item(data.id, first, { status: "UPCOMING" })).status).toBe(409);
+  const cancelled = (
+    await (await item(data.id, first, { status: "CANCELLED" })).json()
+  ).data;
+  expect(cancelled.canReactivate).toBe(true);
+  const tag = eventTag(cancelled, 0);
+  expect((await item(data.id, tag, { name: "Edited" })).status).toBe(409);
+  expect(
+    (await item(data.id, tag, { status: "UPCOMING", name: "Edited" })).status,
+  ).toBe(400);
+  expect((await item(data.id, first, { status: "UPCOMING" })).status).toBe(412);
+  const restored = (
+    await (await item(data.id, tag, { status: "UPCOMING" })).json()
+  ).data;
+  expect(restored).toMatchObject({
+    id: data.id,
+    name: data.name,
+    status: "UPCOMING",
+    canReactivate: false,
+    published: false,
+    revision: 2,
+  });
+  expect(
+    (await item(data.id, eventTag(restored, 0), { name: "Edited" })).status,
+  ).toBe(200);
+  expect((await (await list()).json()).data).toHaveLength(1);
+});
+
+test("completion locks edits, cancellation and late reactivation even with a current revision", async () => {
+  await organizer("ended@example.com");
+  const { data } = await (await add()).json();
+  const tag = eventTag(data, 0);
+  // Simulate the scheduled end passing without changing the organizer's edit tag.
+  await WeddingEvent.updateOne(
+    { _id: data.id },
+    {
+      startsAt: new Date("2020-01-01T10:00:00Z"),
+      endsAt: new Date("2020-01-01T12:00:00Z"),
+    },
+  );
+  expect((await (await item(data.id)).json()).data.status).toBe("COMPLETED");
+  for (const change of [
+    { name: "Edited" },
+    { status: "CANCELLED" },
+    { status: "UPCOMING" },
+    { startsAt: input.startsAt, endsAt: null },
+  ]) {
+    expect((await item(data.id, tag, change)).status).toBe(409);
+  }
+  await WeddingEvent.updateOne(
+    { _id: data.id },
+    { status: "CANCELLED", $unset: { endsAt: 1 } },
+  );
+  expect((await (await item(data.id)).json()).data).toMatchObject({
+    status: "CANCELLED",
+    canReactivate: false,
+  });
+  expect((await item(data.id, tag, { status: "UPCOMING" })).status).toBe(409);
+});
+
 test("literal search, computed completion, cancellation and deletion with scoped links", async () => {
   const user = await organizer("manage@example.com");
   const key = crypto.randomUUID();

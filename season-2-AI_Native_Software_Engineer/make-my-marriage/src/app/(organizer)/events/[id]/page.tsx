@@ -1,7 +1,6 @@
 import { EventFrame, eventWorkspace } from "@/features/events/frame";
 import { Details } from "@/features/events/details";
-import { eventUrl } from "@/features/events/time";
-import { eventQuery } from "@/lib/contracts/events";
+import { scheduleContext } from "@/features/events/calendar-links";
 import { findEvent } from "@/server/modules/events/manage";
 import { notFound } from "next/navigation";
 export const metadata = {
@@ -18,15 +17,7 @@ export default async function EventPage({
   const { user, wedding } = await eventWorkspace();
   const event = await findEvent(wedding, (await params).id);
   if (!event) notFound();
-  const { q, status, page } = await searchParams;
-  const filters = eventQuery.safeParse({ q, status, page });
-  const backHref = filters.success
-    ? eventUrl(
-        filters.data.q ?? "",
-        filters.data.status ?? "",
-        filters.data.page,
-      )
-    : "/events";
+  const { backHref } = scheduleContext(await searchParams);
   return (
     <EventFrame user={user} wedding={wedding}>
       <Details

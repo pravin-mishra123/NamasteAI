@@ -3,8 +3,9 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { links } from "./content";
+import type { HomeActions } from "./landing";
 
-export function MobileMenu() {
+export function MobileMenu({ action }: HomeActions) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
@@ -42,11 +43,16 @@ export function MobileMenu() {
             {label}
           </a>
         ))}
-        <Link className="block py-3 text-primary" href="/login">
-          Sign in
-        </Link>
-        <Link className="block py-3 font-semibold text-primary" href="/signup">
-          Start planning
+        {!action && (
+          <Link className="block py-3 text-primary" href="/login">
+            Sign in
+          </Link>
+        )}
+        <Link
+          className="block py-3 font-semibold text-primary"
+          href={action?.href ?? "/signup"}
+        >
+          {action?.label ?? "Start planning"}
         </Link>
       </nav>
     </div>

@@ -2,13 +2,51 @@ import { test, expect } from "vitest";
 import { eventForm, editDefaults } from "@/features/events/event-form";
 import { eventCreate } from "@/lib/contracts/events";
 import { eventUrl } from "@/features/events/time";
+import {
+  calendarUrl,
+  scheduleContext,
+  eventPath,
+} from "@/features/events/calendar-links";
+
+test("calendar navigation round-trips the selected date and encoded filters", () => {
+  const url = calendarUrl("2028-02-29", "Music & dance", "UPCOMING");
+  const params = Object.fromEntries(
+    new URL(eventPath(url, "new"), "https://example.com").searchParams,
+  );
+  expect(scheduleContext(params)).toMatchObject({
+    selected: "2028-02-29",
+    backHref: url,
+  });
+  expect(
+    scheduleContext({ ...params, date: "2027-02-29" }).selected,
+  ).toBeUndefined();
+  expect(
+    scheduleContext({ view: "calendar", date: "//example.org" }).backHref,
+  ).toBe("/events");
+});
+
+test("list creation keeps pagination, filters and remembered date without prefilling it", () => {
+  const list = eventUrl("Music & Dance", "UPCOMING", {
+    page: 2,
+    calendarDate: "2028-02-14",
+  });
+  const add = new URL(eventPath(list, "new"), "https://example.com");
+  expect(add.pathname).toBe("/events/new");
+  expect(scheduleContext(Object.fromEntries(add.searchParams))).toMatchObject({
+    backHref:
+      "/events?q=Music+%26+Dance&status=UPCOMING&page=2&date=2028-02-14",
+    selected: undefined,
+  });
+});
 
 test("schedule and detail links share the same encoded browsing context", () => {
-  const filters = ["Music & Dance", "UPCOMING", 2] as const;
+  const filters = ["Music & Dance", "UPCOMING"] as const;
   const search = "?q=Music+%26+Dance&status=UPCOMING&page=2";
-  expect(eventUrl(...filters, "abc")).toBe("/events/abc" + search);
-  expect(eventUrl(...filters)).toBe("/events" + search);
-  expect(eventUrl("", "", 1, "abc")).toBe("/events/abc");
+  expect(eventUrl(...filters, { page: 2, eventId: "abc" })).toBe(
+    "/events/abc" + search,
+  );
+  expect(eventUrl(...filters, { page: 2 })).toBe("/events" + search);
+  expect(eventUrl("", "", { eventId: "abc" })).toBe("/events/abc");
   expect(eventUrl("", "")).toBe("/events");
 });
 
@@ -24,6 +62,7 @@ const overnight = {
   revision: 0,
   published: false,
   status: "UPCOMING" as const,
+  canReactivate: false,
   name: "Reception",
   location: { ...input.location, addressLine1: undefined, mapsUrl: undefined },
   dressCode: undefined,

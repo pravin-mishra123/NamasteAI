@@ -5,17 +5,18 @@ import { MobileMenu } from "./menu";
 import { links, faq } from "./content";
 
 import { Brand } from "@/components/brand";
-function Start() {
+export type HomeActions = { action: { label: string; href: string } | null };
+function Start({ action }: HomeActions) {
   return (
     <Button asChild className="h-12 px-7 hover:bg-[#54172d]">
-      <Link href="/signup">
-        Start planning <ArrowRight aria-hidden />
+      <Link href={action?.href ?? "/signup"}>
+        {action?.label ?? "Start planning"} <ArrowRight aria-hidden />
       </Link>
     </Button>
   );
 }
 
-export function Navigation() {
+export function Navigation({ action }: HomeActions) {
   return (
     <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur-md">
       <div className="wrap flex h-16 items-center justify-between lg:h-[74px]">
@@ -35,20 +36,24 @@ export function Navigation() {
           ))}
         </nav>
         <div className="hidden items-center gap-6 text-sm font-medium lg:flex">
-          <Link href="/login" className="hover:text-primary">
-            Sign in
-          </Link>
+          {!action && (
+            <Link href="/login" className="hover:text-primary">
+              Sign in
+            </Link>
+          )}
           <Button asChild className="h-10 px-5">
-            <Link href="/signup">Get started</Link>
+            <Link href={action?.href ?? "/signup"}>
+              {action?.label ?? "Get started"}
+            </Link>
           </Button>
         </div>
-        <MobileMenu />
+        <MobileMenu action={action} />
       </div>
     </header>
   );
 }
 
-export function Hero() {
+export function Hero({ action }: HomeActions) {
   return (
     <section className="wrap pt-12 pb-10 sm:pt-16 sm:pb-14 sm:text-center lg:pt-20">
       <p className="eyebrow mb-5 flex items-center gap-3 max-sm:text-[10px] max-sm:tracking-[.1em] sm:justify-center before:hidden before:h-px before:w-10 before:bg-[#c8ac84] sm:before:block after:hidden after:h-px after:w-10 after:bg-[#c8ac84] sm:after:block">
@@ -65,7 +70,7 @@ export function Hero() {
         workspace.
       </p>
       <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-        <Start />
+        <Start action={action} />
         <Button variant="outline" asChild className="h-12 bg-white px-7">
           <a href="#features">Explore features</a>
         </Button>
@@ -98,7 +103,7 @@ function SampleStats() {
   );
 }
 
-export function Closing() {
+export function Closing({ action }: HomeActions) {
   return (
     <>
       <section id="how-it-works" className="band bg-muted">
@@ -169,7 +174,7 @@ export function Closing() {
             </li>
           ))}
         </ul>
-        <Start />
+        <Start action={action} />
       </section>
       <section className="band bg-muted" id="faq">
         <div className="wrap">
@@ -203,14 +208,14 @@ export function Closing() {
             <br />
             <em>More happily ever after.</em>
           </h2>
-          <Start />
+          <Start action={action} />
         </div>
       </section>
     </>
   );
 }
 
-export function Footer() {
+export function Footer({ action }: HomeActions) {
   return (
     <footer className="wrap py-12 text-sm">
       <div className="flex flex-wrap justify-between gap-10">
@@ -234,10 +239,12 @@ export function Footer() {
               ],
               [
                 "Account",
-                [
-                  ["Sign in", "/login"],
-                  ["Create an account", "/signup"],
-                ],
+                action
+                  ? [[action.label, action.href]]
+                  : [
+                      ["Sign in", "/login"],
+                      ["Create an account", "/signup"],
+                    ],
               ],
             ] as const
           ).map(([title, items]) => (

@@ -5,20 +5,24 @@ Last updated 2026-12-21
 ## Current status
 
 Wedding creation, onboarding, the organizer overview (Phase 1) and wedding
-events (Phases 1 and 2) are complete. The Phase 2 review and QA findings
-have been fixed and verified.
+events (Phases 1 through 3) are complete. The calendar and event lifecycle
+changes passed organizer QA.
 Retries reuse the original event, and changes to wedding settings require
 organizers to review the time zone before saving a new event.
 
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
+Signed-in visitors can continue setup or go directly to their dashboard.
 Organizers can [log in](http://localhost:3000/login), complete
 [wedding setup](http://localhost:3000/onboarding) and edit their wedding
 details and welcome note on the [organizer overview](http://localhost:3000/dashboard).
 The countdown uses the saved wedding time zone.
 Organizers can [create events](http://localhost:3000/events/new) and view the
 [schedule](http://localhost:3000/events). They can search by event or venue,
-filter by status, view details, edit, cancel and delete unlinked events.
-Back to Events restores the search, status filter and page number.
+filter by status, view details, edit or cancel upcoming events and delete
+unlinked events. Cancelled events can be reactivated before they end.
+Organizers can switch to the [calendar](http://localhost:3000/events?view=calendar)
+and select a date to view or schedule ceremonies. Back to Events restores
+the search, status filter and list page or selected calendar date.
 The overview links to the schedule and displays the total number of events.
 Login, logout and wedding creation update other open tabs. The homepage workspace
 remains a demo. Invitations, publishing and dashboard metrics are pending.
@@ -196,3 +200,40 @@ remains a demo. Invitations, publishing and dashboard metrics are pending.
 - Calendar view, duplication, publishing, coordinator assignment, cover
   uploads and guest attendance workflows remain outside this phase.
   Future modules must check event eligibility when linking records.
+
+### 2026-12-21 — Wedding events · Phase 3 complete
+
+- Reviewed all 13 Stitch designs. Added a monthly calendar with navigation,
+  status indicators, overflow counts, a daily agenda and a mobile bottom
+  sheet. Empty months and dates have separate messages from filtered results.
+- The calendar defaults to the wedding date. Today and event placement use
+  the wedding time zone. Overnight events appear on their start date.
+  The server reads the full month within the organizer's wedding and applies
+  the same search and status rules as the list.
+- Add Event prefills the selected date. Event details, edits and view changes
+  preserve calendar context. No new REST endpoints or schema changes were needed.
+- Review fixes preserve the originating list page and filters during creation
+  and distinguish genuinely empty dates from dates hidden by filters.
+- The list, calendar and details page allow editing and cancellation only
+  for upcoming events. Reactivation requires confirmation, keeps linked
+  records and leaves the event unpublished. The server checks eligibility
+  against the scheduled end or the next local midnight without an end time.
+  Completed events and expired cancellations cannot be edited or reopened.
+- Checked Chrome layouts at 320, 390, 768 and 1440 pixels. Verified date
+  selection, multiple events, empty states, filters, creation, editing,
+  cancellation, switching views and Today against disposable local data.
+- Verified in Chrome that direct edit links return to details for cancelled
+  and completed events. Reactivating from the calendar restored editing on
+  the same event.
+- Formatting, lint, type checks, 26 unit tests, 15 integration tests and the
+  production build passed. Coverage includes leap day, local month boundaries,
+  wedding isolation and months containing more than 20 events.
+- Cover uploads, coordinator assignment and publishing remain pending.
+
+### 2026-12-21 — Homepage account links
+
+- The header, mobile menu, planning buttons and footer now show Continue
+  setup or Go to dashboard for signed-in organizers. Signed-out visitors
+  retain the sign-in and signup links.
+- Verified both signed-in states, the mobile menu and cross-tab logout
+  in Chrome. Added regression tests for the homepage links.

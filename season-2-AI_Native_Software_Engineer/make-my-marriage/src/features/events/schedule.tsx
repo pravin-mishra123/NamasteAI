@@ -2,9 +2,9 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   Clock,
+  Plus,
   MapPin,
   Shirt,
-  Plus,
   Globe,
   SearchX,
   CircleCheck,
@@ -17,8 +17,12 @@ import styles from "./events.module.css";
 
 import { EventActions } from "./actions";
 import { Filters } from "./filters";
+import { ScheduleHeader } from "./schedule-header";
+import { eventPath } from "./calendar-links";
 import { eventUrl, statusLabels } from "./time";
 type Props = {
+  weddingDate: string;
+  calendarDate?: string;
   events: EventData[];
   pagination: { page: number; total: number; totalPages: number };
   timezone: string;
@@ -27,6 +31,8 @@ type Props = {
   status: string;
 };
 export function Schedule({
+  weddingDate,
+  calendarDate,
   events,
   pagination: { page, total, totalPages },
   timezone,
@@ -34,6 +40,8 @@ export function Schedule({
   query,
   status,
 }: Props) {
+  const backHref = eventUrl(query, status, { page, calendarDate });
+  const addHref = eventPath(backHref, "new");
   const format = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-GB", { ...options, timeZone: timezone });
   const date = format({ dateStyle: "long" }),
@@ -46,20 +54,13 @@ export function Schedule({
   });
   return (
     <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1>Wedding Events</h1>
-          <p className="mt-1 text-muted-foreground">
-            Plan and coordinate every ceremony, venue, and schedule.
-          </p>
-        </div>
-        {(total > 0 || query || status) && (
-          <Link href="/events/new" className={styles.primary}>
-            <Plus size={18} />
-            Add Event
-          </Link>
-        )}
-      </div>
+      <ScheduleHeader
+        addHref={addHref}
+        date={calendarDate ?? weddingDate}
+        query={query}
+        status={status}
+        showAdd={!!(total || query || status)}
+      />
       {!total && !query && !status ? (
         <section className={styles.empty}>
           <Image
@@ -75,7 +76,7 @@ export function Schedule({
             From Mehendi to Reception, bring your wedding celebrations together
             in one beautiful schedule.
           </p>
-          <Link className={styles.primary} href="/events/new">
+          <Link className={styles.primary} href={addHref}>
             <Plus size={18} />
             Create Your First Event
           </Link>
@@ -85,7 +86,7 @@ export function Schedule({
         </section>
       ) : (
         <>
-          <Filters query={query} status={status} />
+          <Filters query={query} status={status} listDate={calendarDate} />
           <div className={styles.summary}>
             <strong>
               Showing {events.length} of {total}{" "}
@@ -117,7 +118,11 @@ export function Schedule({
               const start = new Date(event.startsAt),
                 end = event.endsAt ? new Date(event.endsAt) : null;
               const { location } = event;
-              const detailsUrl = eventUrl(query, status, page, event.id);
+              const detailsUrl = eventUrl(query, status, {
+                page,
+                eventId: event.id,
+                calendarDate,
+              });
               return (
                 <article className={styles.card} key={event.id}>
                   <div className={styles.date} aria-hidden="true">
@@ -137,6 +142,7 @@ export function Schedule({
                   </Link>
                   <div className={styles.options}>
                     <EventActions
+                      backHref={backHref}
                       event={event}
                       revision={revision}
                       timezone={timezone}
@@ -208,7 +214,10 @@ export function Schedule({
               {page > 1 && (
                 <a
                   className="text-primary underline"
-                  href={eventUrl(query, status, page - 1)}
+                  href={eventUrl(query, status, {
+                    page: page - 1,
+                    calendarDate,
+                  })}
                 >
                   Previous
                 </a>
@@ -217,7 +226,10 @@ export function Schedule({
               {page < totalPages && (
                 <a
                   className="text-primary underline"
-                  href={eventUrl(query, status, page + 1)}
+                  href={eventUrl(query, status, {
+                    page: page + 1,
+                    calendarDate,
+                  })}
                 >
                   Next
                 </a>

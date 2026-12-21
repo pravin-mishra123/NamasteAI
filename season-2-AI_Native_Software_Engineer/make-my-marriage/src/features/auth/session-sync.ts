@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 const changeKey = "mmm:session-change";
 
@@ -14,6 +15,12 @@ export function finishAuthChange(
     // Storage may be disabled. Tabs also check the session when restored.
   }
   window.location.replace(destination);
+}
+
+export function HomeSessionSync() {
+  const router = useRouter();
+  useEffect(() => subscribeToSessionChanges(() => router.refresh()), [router]);
+  return null;
 }
 
 export function useSessionSync(
@@ -50,25 +57,32 @@ export function useSessionSync(
         // An interrupted request or a network failure does not imply logout.
       }
     }
-    function onStorage(event: StorageEvent) {
-      if (event.key === changeKey) void check();
-    }
-    function onRestore(event: PageTransitionEvent) {
-      if (event.persisted) void check();
-    }
-    function onVisibility() {
-      if (!document.hidden) void check();
-    }
-    window.addEventListener("storage", onStorage);
-    window.addEventListener("pageshow", onRestore);
-    document.addEventListener("visibilitychange", onVisibility);
+    const unsubscribe = subscribeToSessionChanges(check);
     // A cached route may have been rendered before the latest cookie change.
     void check();
     return () => {
       pending?.abort();
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener("pageshow", onRestore);
-      document.removeEventListener("visibilitychange", onVisibility);
+      unsubscribe();
     };
   }, [accountId, weddingId]);
+}
+
+function subscribeToSessionChanges(check: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key === changeKey) void check();
+  }
+  function onRestore(event: PageTransitionEvent) {
+    if (event.persisted) void check();
+  }
+  function onVisibility() {
+    if (!document.hidden) void check();
+  }
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("pageshow", onRestore);
+  document.addEventListener("visibilitychange", onVisibility);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("pageshow", onRestore);
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
 }

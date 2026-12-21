@@ -5,6 +5,7 @@ const messages = {
   created: "Event created successfully.",
   updated: "Event updated successfully.",
   cancelled: "Event cancelled successfully.",
+  reactivated: "Event reactivated successfully.",
   deleted: "Event deleted successfully.",
 };
 export function notifyEvent(action: keyof typeof messages) {

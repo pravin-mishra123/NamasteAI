@@ -169,7 +169,11 @@ joined by hyphens. Missing or stale preconditions return 428 or 412.
 Update allowed fields. Input: EventPatch. Output: Event. Phase 2 accepts
 the creation fields, merging supplied location fields. Null clears optional
 end, address, map link, dress code or description. Send status CANCELLED
-alone to cancel and unpublish. Editing a cancelled event does not restore it.
+alone to cancel and unpublish an upcoming event. Only upcoming events can
+be edited. Send status UPCOMING alone to reactivate a cancelled event while
+canReactivate is true. This preserves its ID and linked records and leaves
+it unpublished. Completion uses the same cutoff as the list. Disallowed
+edits and status transitions return 409 EVENT_STATE_CONFLICT.
 
 **DELETE /api/v1/events/{id}** — O · 204
 
@@ -889,7 +893,7 @@ The OpenAPI YAML is the authoritative machine-readable representation of structu
 | dressCode | string | O |
 | coverMediaId | string | O |
 | coordinatorId | string | O |
-| status | UPCOMING/COMPLETED/CANCELLED | O |
+| status | UPCOMING/CANCELLED (send alone) | O |
 | published | boolean | O |
 
 ### Event
@@ -908,6 +912,7 @@ The OpenAPI YAML is the authoritative machine-readable representation of structu
 | coverMediaId | string | O |
 | coordinatorId | string | O |
 | status | UPCOMING/COMPLETED/CANCELLED | O |
+| canReactivate | boolean | R |
 | published | boolean | O |
 
 ### TaskCreate

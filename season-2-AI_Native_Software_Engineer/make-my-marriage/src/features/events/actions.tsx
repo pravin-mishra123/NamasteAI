@@ -6,11 +6,13 @@ import {
   Trash2,
   Pencil,
   CalendarX,
+  CalendarCheck,
   TriangleAlert,
 } from "lucide-react";
 import { eventTag, type EventData } from "@/lib/contracts/events";
 import { finishAuthChange } from "@/features/auth/session-sync";
 import { Modal } from "./modal";
+import { eventPath } from "./calendar-links";
 import { eventTimes } from "./time";
 import { notifyEvent } from "./success";
 import styles from "./manage.module.css";
@@ -24,13 +26,39 @@ const names: Record<string, string> = {
   albums: "Albums",
   liveStreams: "Live streams",
 };
-type Action = "cancel" | "delete" | "blocked";
+const dialogs = {
+  cancel: {
+    title: "Cancel this event?",
+    description:
+      "This removes the event from active attendance counts and keeps its details and linked records. You can reactivate it before it ends.",
+    confirm: "Cancel Event",
+  },
+  reactivate: {
+    title: "Reactivate this event?",
+    description:
+      "This returns the event to the active schedule with its existing date, time and linked records. It will remain unpublished.",
+    confirm: "Reactivate Event",
+  },
+  delete: {
+    title: "Delete this event?",
+    description: "This will permanently delete the event and its details.",
+    confirm: "Delete Event",
+  },
+  blocked: {
+    title: "This event can’t be deleted",
+    description: "This event is linked to other wedding records.",
+    confirm: "Cancel Event Instead",
+  },
+};
+type Action = keyof typeof dialogs;
 export function EventActions({
   event,
   timezone,
   revision,
   details = false,
+  backHref = "/events",
 }: {
+  backHref?: string;
   event: EventData;
   timezone: string;
   revision: number;
@@ -41,7 +69,8 @@ export function EventActions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
-  const cancelled = event.status === "CANCELLED";
+  const upcoming = event.status === "UPCOMING";
+  const restoring = action === "reactivate";
   const deleting = action === "delete",
     blocked = action === "blocked";
   const { date, range } = eventTimes(event, timezone);
@@ -65,7 +94,9 @@ export function EventActions({
           "Content-Type": "application/json",
           "If-Match": eventTag(event, revision),
         },
-        body: deleting ? undefined : JSON.stringify({ status: "CANCELLED" }),
+        body: deleting
+          ? undefined
+          : JSON.stringify({ status: restoring ? "UPCOMING" : "CANCELLED" }),
       });
       if (response.status === 401) return finishAuthChange("/login");
       if (response.status === 409 && deleting) {
@@ -78,18 +109,22 @@ export function EventActions({
       }
       if (!response.ok) {
         setError(
-          response.status === 412 || response.status === 404
+          response.status === 409 ||
+            response.status === 412 ||
+            response.status === 404
             ? "The event or wedding changed. Reload the page before continuing."
             : "Couldn’t complete this action. Please try again.",
         );
         return;
       }
-      notifyEvent(deleting ? "deleted" : "cancelled");
+      notifyEvent(
+        deleting ? "deleted" : restoring ? "reactivated" : "cancelled",
+      );
       window.location.replace(
         details
           ? deleting
-            ? "/events"
-            : "/events/" + event.id
+            ? backHref
+            : eventPath(backHref, event.id)
           : window.location.href,
       );
     } catch {
@@ -120,15 +155,23 @@ export function EventActions({
               if (action) e.preventDefault();
             }}
           >
-            {!details && (
+            {!details && upcoming && (
               <DropdownMenu.Item asChild>
-                <a href={"/events/" + event.id + "/edit"}>
+                <a href={eventPath(backHref, event.id + "/edit")}>
                   <Pencil />
                   Edit event
                 </a>
               </DropdownMenu.Item>
             )}
-            {!cancelled && (
+            {event.canReactivate && (
+              <DropdownMenu.Item
+                className="text-primary"
+                onSelect={() => setAction("reactivate")}
+              >
+                <CalendarCheck /> Reactivate event
+              </DropdownMenu.Item>
+            )}
+            {upcoming && (
               <DropdownMenu.Item
                 className="text-amber-800"
                 onSelect={() => setAction("cancel")}
@@ -157,24 +200,14 @@ export function EventActions({
               <TriangleAlert />
             ) : deleting ? (
               <Trash2 className="text-destructive" />
+            ) : restoring ? (
+              <CalendarCheck />
             ) : (
               <CalendarX />
             )
           }
-          title={
-            blocked
-              ? "This event can’t be deleted"
-              : deleting
-                ? "Delete this event?"
-                : "Cancel this event?"
-          }
-          description={
-            blocked
-              ? "This event is linked to other wedding records."
-              : deleting
-                ? "This will permanently delete the event and its details."
-                : "This event will be marked as cancelled and removed from active attendance counts. Its details and existing records will be preserved."
-          }
+          title={dialogs[action].title}
+          description={dialogs[action].description}
         >
           <div className={styles.recap}>
             <strong>{event.name}</strong>
@@ -208,7 +241,7 @@ export function EventActions({
               This action cannot be undone.
             </p>
           )}
-          {blocked && !cancelled && (
+          {blocked && upcoming && (
             <p>
               You can cancel this event instead to preserve its existing
               records.
@@ -221,21 +254,15 @@ export function EventActions({
           )}
           <div className={styles.buttons}>
             <button data-safe disabled={busy} onClick={close}>
-              {blocked ? "Close" : "Keep Event"}
+              {blocked ? "Close" : restoring ? "Keep Cancelled" : "Keep Event"}
             </button>
-            {!(blocked && cancelled) && (
+            {(!blocked || upcoming) && (
               <button
                 disabled={busy}
                 className={deleting ? styles.danger : styles.confirm}
                 onClick={confirm}
               >
-                {busy
-                  ? "Processing…"
-                  : blocked
-                    ? "Cancel Event Instead"
-                    : deleting
-                      ? "Delete Event"
-                      : "Cancel Event"}
+                {busy ? "Processing…" : dialogs[action].confirm}
               </button>
             )}
           </div>
