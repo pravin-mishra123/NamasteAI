@@ -233,6 +233,43 @@
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+.roleItem[role="menuitem"] {
+  color: var(--primary);
+}
+.roleItem[data-disabled] {
+  cursor: not-allowed;
+  color: var(--muted-foreground);
+}
+.roleDialog.roleDialog.roleDialog > div:first-of-type {
+  background: #fcf1d9;
+  color: #855716;
+}
+.changes {
+  margin-top: 18px;
+  font-size: 13px;
+}
+.changes p {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 9px;
+  color: #514449;
+}
+.changes svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.roleDialog .note {
+  background: #fff9eb;
+  border-color: #efdfb8;
+  color: #74511d;
+}
+.roleDialog button.demote {
+  background: #855315;
+  color: white;
+}
 .dialog.dialog > div:first-of-type:not(:has(svg[class*="destructive"])) {
   background: #f8eaee;
   color: var(--primary);

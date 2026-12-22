@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import type { PublicUser } from "@/lib/contracts/auth";
 import { useRouter } from "next/navigation";
 
 const changeKey = "mmm:session-change";
@@ -31,7 +32,10 @@ export function HomeSessionSync() {
 export function useSessionSync(
   accountId: string | null,
   weddingId: string | null = null,
+  role: PublicUser["role"] = null,
 ) {
+  const router = useRouter();
+  const [changedRole, setChangedRole] = useState<PublicUser["role"]>(null);
   useEffect(() => {
     let pending: AbortController | undefined;
     async function check(reason?: "storage" | "restore" | "visible") {
@@ -73,6 +77,9 @@ export function useSessionSync(
           window.location.replace(
             data.weddingId ? "/dashboard" : "/onboarding",
           );
+        } else if (!signal.aborted && role && data.role && data.role !== role) {
+          setChangedRole(data.role);
+          router.refresh();
         }
       } catch {
         // An interrupted request or a network failure does not imply logout.
@@ -95,7 +102,8 @@ export function useSessionSync(
       window.clearInterval(interval);
       unsubscribe();
     };
-  }, [accountId, weddingId]);
+  }, [accountId, weddingId, role, router]);
+  return { changedRole, dismiss: () => setChangedRole(null) };
 }
 
 export function subscribeToSessionChanges(

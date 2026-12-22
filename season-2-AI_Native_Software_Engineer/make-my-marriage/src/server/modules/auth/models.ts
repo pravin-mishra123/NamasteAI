@@ -16,6 +16,7 @@ const userSchema = new Schema(
     passwordHash: { type: String, required: true, select: false },
     weddingId: { type: Schema.Types.ObjectId, default: null },
     role: { type: String, enum: ["ADMIN", "MANAGER"], default: null },
+    roleRevision: { type: Number, default: 0 },
     status: {
       type: String,
       enum: ["ACTIVE", "DISABLED"],
@@ -47,7 +48,9 @@ const sessionSchema = new Schema(
 
 export type Account = InferSchemaType<typeof userSchema>;
 export const User: Model<Account> =
-  models.User ?? model("User", userSchema, "users");
+  process.env.NODE_ENV === "development"
+    ? model("User", userSchema, "users", { overwriteModels: true })
+    : (models.User ?? model("User", userSchema, "users"));
 // Next.js can reload signup while Mongoose still holds an older strict schema.
 export const Session: Model<InferSchemaType<typeof sessionSchema>> =
   process.env.NODE_ENV === "development"

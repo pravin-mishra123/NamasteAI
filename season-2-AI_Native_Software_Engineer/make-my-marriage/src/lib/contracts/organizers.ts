@@ -21,6 +21,7 @@ export type Member = {
   email: string;
   role: "ADMIN" | "MANAGER";
   isCreator: boolean;
+  roleRevision: number;
   joinedAt: string | null;
 };
 export type Invite = {
@@ -32,6 +33,7 @@ export type Invite = {
   createdAt: string;
   expiresAt: string;
 };
-export function membershipTag(joinedAt: string | null) {
-  return JSON.stringify(joinedAt ?? "legacy");
+export function membershipTag(joinedAt: string | null, revision = 0) {
+  const base = joinedAt ?? "legacy";
+  return JSON.stringify(revision ? base + ":" + revision : base);
 }

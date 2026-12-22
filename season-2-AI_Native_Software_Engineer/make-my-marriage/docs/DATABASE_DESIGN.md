@@ -57,6 +57,7 @@ Organizer identity and single membership.
 | emailOwnershipProvenAt | Date | O internal recovery evidence |
 | weddingId | ObjectId | null D null |
 | role | ADMIN/MANAGER | null D null |
+| roleRevision | integer | D 0, absent on legacy accounts until a role change |
 | profileMediaId | ObjectId | O |
 | phone | string | O |
 | status | ACTIVE/DISABLED | D ACTIVE |
@@ -155,7 +156,7 @@ country are optional on weddings and retained for existing structured records.
 
 **Indexes:** {creatorId:1}; {status:1}.
 
-**Rules:** Creator is Admin. At most one additional Admin proposed; enforce with transactional root write. Date past state derived. Quota configurable, proposed photoLimit 5000. No wedding deletion by Manager.
+**Rules:** Creator is Admin. At most one additional active Admin is allowed. Under the transactional root write, promotion also demotes any disabled non-creator Admin and increments their roleRevision. Reactivation preserves the stored role, so only an unreplaced Co-Admin resumes Admin access. Date past state derived. Quota configurable, proposed photoLimit 5000. No wedding deletion by Manager.
 
 **Example**
 ```json
@@ -805,6 +806,7 @@ Use bounded page pagination for planning tables (default 20, max 100), cursor pa
 | Create wedding | Transaction: conditionally set user membership only if null, create wedding, website and default categories; retry slug collision with new suffix. |
 | Join wedding | Transaction: check active root, invite hash/status/expiry, matching email and secure credential binding; consume invite and conditionally update membership. Serialize co-Admin count through root write. |
 | Remove Manager | Transaction: clear membership and role, unassign tasks/coordinator, revoke sessions; keep shared records. |
+| Change organizer role | Transaction checks creator, active membership and revision. Serialize on wedding invitationSequence and increment roleRevision on promotion or demotion. Keep credentialVersion and sessions unchanged. |
 | RSVP | Single guest update with token hash/version and invited-event revision or transaction for event eligibility; cancellation always excluded from aggregate. |
 | Bulk invitations | Idempotent action ID plus recipient ID; bounded inserts, resume missing jobs; status derived from latest job only. |
 | Reserve upload | Transaction: conditional root quota/count increment plus pending media insert; reserve derivatives too. |

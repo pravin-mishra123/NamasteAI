@@ -12,7 +12,10 @@ import {
 import { POST as preview } from "@/app/api/v1/public/organizer-invitations/preview/route";
 import { POST as accept } from "@/app/api/v1/organizers/accept/route";
 import { User, Session } from "@/server/modules/auth/models";
-import { DELETE as removeManager } from "@/app/api/v1/organizers/[id]/route";
+import {
+  DELETE as removeManager,
+  PATCH as changeRole,
+} from "@/app/api/v1/organizers/[id]/route";
 import { GET as me } from "@/app/api/v1/auth/me/route";
 import { GET as wedding } from "@/app/api/v1/wedding/route";
 import { GET as events } from "@/app/api/v1/events/route";
@@ -410,6 +413,119 @@ test("an expired first-attempt window stops delivery even after lease recovery",
     await InviteMail.countDocuments({ weddingId: owner.id, status: "FAILED" }),
   ).toBe(1);
 });
+
+function roleRequest(
+  id: string,
+  role: string,
+  tag = membershipTag(null),
+  source = origin,
+) {
+  return changeRole(
+    new Request(origin + "/api/v1/organizers/" + id, {
+      method: "PATCH",
+      headers: {
+        origin: source,
+        "Content-Type": "application/json",
+        ...(tag ? { "If-Match": tag } : {}),
+      },
+      body: JSON.stringify({ role }),
+    }),
+    { params: Promise.resolve({ id }) },
+  );
+}
+test("only a creator can change an active role in their wedding", async () => {
+  const user = await sign("protected-manager@example.com");
+  const id = user.account.id;
+  expect((await roleRequest(id, "ADMIN")).status).toBe(401);
+  const creator = await admin("role-owner@example.com");
+  await User.updateOne(
+    { _id: id },
+    { $set: { weddingId: creator.id, role: "MANAGER" } },
+  );
+  expect(
+    (await roleRequest((await findAccount(token))!.id, "MANAGER")).status,
+  ).toBe(403);
+  expect(
+    (await roleRequest(id, "ADMIN", "", "https://wrong.example")).status,
+  ).toBe(403);
+  expect((await roleRequest(id, "ADMIN", "")).status).toBe(428);
+  expect((await roleRequest(id, "OWNER")).status).toBe(400);
+  expect((await roleRequest(id, "ADMIN", membershipTag("stale"))).status).toBe(
+    412,
+  );
+  token = user.token;
+  expect((await roleRequest(id, "ADMIN")).status).toBe(403);
+  await admin("role-foreign@example.com");
+  expect((await roleRequest(id, "ADMIN")).status).toBe(404);
+  expect((await findAccount(user.token))?.role).toBe("MANAGER");
+}, 30000);
+
+test("only active Co-Admins occupy the slot and reactivation respects replacement", async () => {
+  const owner = await admin("slot-owner@example.com");
+  const original = await sign("slot-original@example.com");
+  const replacement = await sign("slot-replacement@example.com");
+  const first = original.account.id;
+  const second = replacement.account.id;
+  await User.updateMany(
+    { _id: { $in: [first, second] } },
+    { $set: { weddingId: owner.id, role: "MANAGER" } },
+  );
+  const setStatus = (status: "ACTIVE" | "DISABLED") =>
+    User.updateOne({ _id: first, weddingId: owner.id }, { $set: { status } });
+  expect((await roleRequest(first, "ADMIN")).status).toBe(204);
+  await setStatus("DISABLED");
+  await setStatus("ACTIVE");
+  expect((await roleRequest(second, "ADMIN")).status).toBe(409);
+  await setStatus("DISABLED");
+  expect((await roleRequest(second, "ADMIN")).status).toBe(204);
+  expect(await User.findById(first).lean()).toMatchObject({
+    status: "DISABLED",
+    role: "MANAGER",
+    roleRevision: 2,
+  });
+  await setStatus("ACTIVE");
+  expect((await findAccount(original.token))?.role).toBe("MANAGER");
+  expect((await findAccount(replacement.token))?.role).toBe("ADMIN");
+  expect((await roleRequest(first, "ADMIN")).status).toBe(412);
+}, 30000);
+
+test("concurrent promotions grant one Co-Admin, demotion preserves sessions and rejects stale actions", async () => {
+  const owner = await admin("race-owner@example.com");
+  const managers = await Promise.all(
+    ["a", "b"].map((name) => sign("role-race-" + name + "@example.com")),
+  );
+  const ids = managers.map((m) => m.account.id);
+  await User.updateMany(
+    { _id: { $in: ids } },
+    { $set: { weddingId: owner.id, role: "MANAGER" } },
+  );
+  const results = await Promise.all(ids.map((id) => roleRequest(id, "ADMIN")));
+  expect(results.map((r) => r.status).sort()).toEqual([204, 409]);
+  const winner = results.findIndex((r) => r.ok),
+    id = ids[winner],
+    other = ids[1 - winner];
+  const managerToken = managers[winner].token;
+  token = managerToken;
+  expect((await findAccount(token))?.role).toBe("ADMIN");
+  expect((await roleRequest(other, "ADMIN")).status).toBe(403);
+  expect((await create("coadmin-invite@example.com")).status).toBe(201);
+  token = owner.token;
+  expect((await remove(id, membershipTag(null, 1))).status).toBe(404);
+  expect((await roleRequest(id, "MANAGER")).status).toBe(412);
+  expect(
+    (await roleRequest(id, "MANAGER", membershipTag(null, 1))).status,
+  ).toBe(204);
+  expect((await roleRequest(id, "ADMIN")).status).toBe(412);
+  expect((await remove(id, membershipTag(null))).status).toBe(412);
+  expect((await roleRequest(other, "ADMIN")).status).toBe(204);
+  token = managerToken;
+  expect(await findAccount(token)).toMatchObject({
+    role: "MANAGER",
+    weddingId: owner.id,
+  });
+  expect((await create("no-more@example.com")).status).toBe(403);
+  expect((await wedding()).status).toBe(200);
+}, 30000);
 
 function remove(id: string, tag?: string, source = origin) {
   return removeManager(

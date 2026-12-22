@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import {
   UserPlus,
   User,
@@ -30,6 +31,7 @@ export function InviteDialog({
   done: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [changed, setChanged] = useState(false);
   const key = useRef("");
@@ -84,6 +86,7 @@ export function InviteDialog({
         window.location.replace("/access-check");
         return;
       }
+      if (res.status === 403) router.refresh();
       if (res.ok) {
         done(
           invite

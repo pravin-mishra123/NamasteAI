@@ -118,7 +118,8 @@ List pending and historical invites. Input: none. Output: array of Invite. Pagin
 
 **POST /api/v1/organizers/invitations** — A · 201
 
-Invite manager or permitted co-admin. Input: object (name, email, role). Output: Invite.
+Invite a Manager. Input: object (name, email, role). Output: Invite.
+Co-Admin access is granted after joining, never through an invitation.
 
 **POST /api/v1/organizers/invitations/{id}/resend** — A · 202 · idempotent key required
 
@@ -138,13 +139,29 @@ For the secure step, preview also returns an opaque sessionTag scoped to the inv
 
 Consume invite after explicit confirmation. Input: object (token, freshPassword). Output: User. Signup may include invitationToken to bind its initial session to that link by digest. Only that session can omit freshPassword for that invitation. Other sessions require a different password and session replacement on acceptance. All membership and credential changes commit together. Recheck preview after an uncertain result.
 
+**PATCH /api/v1/organizers/{id}** — Wedding Creator · 204
+
+Body contains only role (ADMIN or MANAGER). The creator can promote one active
+Manager or demote the current Co-Admin. Admins other than the creator can
+manage Managers and invitations but cannot change roles. The creator is
+immutable. The wedding root serializes role changes with organizer writes.
+Only an active Co-Admin occupies the slot. A disabled Co-Admin who returns
+before replacement retains the role. Promoting a replacement atomically
+changes the disabled member to Manager and increments their roleRevision.
+Return 409 CO_ADMIN_LIMIT when occupied, 403 for forbidden actions and
+404 for missing or out-of-scope targets. Sessions and wedding access continue.
+
+PATCH and DELETE require If-Match. The roster returns roleRevision (zero for
+legacy users). Append a colon and the positive roleRevision to the joinedAt
+timestamp or legacy marker before quoting it. Missing tags return 428 and
+stale tags return 412, including after a role changes back.
+
 **DELETE /api/v1/organizers/{id}** — A · 204
 
 Remove manager and revoke access. Input: none. Output: no body.
 
 Phase 3 uses the active Manager's account ID scoped to the Admin's wedding.
-Require If-Match with the quoted joinedAt timestamp (or "legacy" for
-memberships without an invitation). A missing or blank header returns 428
+Use the membership tag described above. A missing or blank header returns 428
 PRECONDITION_REQUIRED. A stale tag returns 412 MEMBERSHIP_CHANGED.
 Missing, removed and out-of-scope targets return 404. Removal invalidates all
 sessions and advances the wedding revision to reject concurrent stale writes.

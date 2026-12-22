@@ -184,7 +184,11 @@ export function Navigation({
           <span className="grid size-8 place-items-center rounded-full bg-secondary text-xs font-semibold text-primary">
             {initials}
           </span>
-          <Logout accountId={user.id} weddingId={user.weddingId} />
+          <Logout
+            accountId={user.id}
+            weddingId={user.weddingId}
+            role={user.role}
+          />
         </div>
       </header>
     </>

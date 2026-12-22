@@ -84,7 +84,7 @@ A family can create a wedding, invite organizers, manage tasks and expenses, inv
 
 ### Primary user journeys
 
-**J-01 Create a wedding** Register → create wedding → become Admin → invite co-Admin/managers → add events and tasks → publish website.
+**J-01 Create a wedding** Register → create wedding → become Admin → invite Managers → optionally promote one Manager → add events and tasks → publish website.
 
 **J-02 Join a wedding** Receive email → open valid organizer invitation → register or sign in with matching email → join as Manager → use shared dashboard.
 
@@ -150,7 +150,7 @@ P0 \| Collaborate with individual organizer accounts.
 
 **FR-04.1** Admins invite managers via name/email, view pending and accepted invitations, resend or revoke pending invites, and remove managers. Managers can view the organizer list only.
 
-**FR-04.2** Admin and Manager share all wedding data and CRUD permissions; no custom roles, side-specific visibility or approval flows. Proposed: creator may invite one co-Admin.
+**FR-04.2** Admin and Manager share wedding planning permissions. Only the Wedding Creator can promote one active Manager to Co-Admin or demote the Co-Admin to Manager. Both Admins can invite and remove Managers and manage pending invitations. The Creator cannot be removed or demoted. Role changes preserve membership, planning data and sessions.
 
 **FR-04.3** Removing a manager immediately revokes wedding access without deleting shared tasks, expenses or guest records. Reassign or unassign their tasks.
 
@@ -375,7 +375,7 @@ Email delivery, location search, file storage and YouTube are third-party-depend
 | **Rule ID**         | **Required behavior**                                                                                                                                                                                                                             |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | BR-01 Workspace     | Every organizer belongs to at most one wedding; every wedding can have multiple organizers. All private reads/writes must enforce wedding membership.                                                                                             |
-| BR-02 Permissions   | Admin and Manager share management rights except Admin-only organizer management; creator deletion/co-Admin rule remains provisional.                                                                                                             |
+| BR-02 Permissions   | Only Admins manage invitations and Managers. Only the Creator changes roles. One active Co-Admin is permitted. A disabled Co-Admin returns as Manager if replaced, otherwise as Co-Admin. |
 | BR-03 Household     | One primary invitee plus N companions. Expected attendees = sum(1 + expected companions) for active invitations with estimates; missing estimates default to primary only.                                                                        |
 | BR-04 RSVP          | Confirmed attendees = sum(1 + confirmed companions) for accepted active invitations; pending and declined contribute zero. Event totals count only accepted households selecting that event. Never sum event totals for unique wedding attendees. |
 | BR-05 Costs         | Actual spend = sum of recorded expense amounts, not vendor quotes/agreed cost. Amounts are INR, positive, stored/calculated without floating-point rounding errors.                                                                               |

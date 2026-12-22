@@ -6,10 +6,10 @@ Last updated 2026-12-22
 
 Wedding creation, onboarding, the organizer overview (Phase 1) and wedding
 events (Phases 1 through 3) are complete. The calendar and event lifecycle
-changes passed organizer QA. Organizer Management Phases 1 through 3 are
-complete. Live invitation delivery and acceptance were verified using the
-Resend test sender. The deployed retry schedule still needs verification.
-Phase 4 is planned for creator-only promotion and demotion of one co-Admin.
+changes passed organizer QA. Organizer Management Phases 1 through 4 are
+complete. Only the wedding creator can promote or demote a Co-Admin.
+Live invitation delivery and acceptance were verified using the Resend
+test sender. The deployed retry schedule still needs verification.
 Retries reuse the original event, and changes to wedding settings require
 organizers to review the time zone before saving a new event.
 
@@ -338,3 +338,23 @@ or create an account, and confirm that they want to join the wedding.
 - Invitation signup can still create an account with a different email.
   Acceptance blocks that account. Earlier validation and clearer delivery
   failure feedback remain open improvements.
+
+## 2026-12-22 — Organizer Management Phase 4 complete
+
+- The creator can promote one active Manager to Co-Admin and demote them
+  back to Manager. Co-Admins can manage invitations and Managers. The creator
+  must demote a Co-Admin before removing them.
+- Role changes preserve the organizer's session. The next session check
+  refreshes permissions and informs the organizer of their new role.
+- The API checks membership revisions and serializes concurrent promotions.
+  Integration tests cover permissions, competing promotions, stale changes
+  and continued access after demotion.
+- Review fixes keep the event form's original revision and block stale
+  edits after a role refresh. Organizer lists refresh on tab return and
+  browser restore. Disabled Co-Admins release their slot and return as
+  Managers if the creator promoted a replacement during their absence.
+- 28 unit tests and 29 integration tests passed, including visibility and
+  restore notifications, concurrent edits and reactivation before and after
+  replacement. Formatting, lint, type checks and the production build passed.
+- Code review and manual QA are complete. The project owner approved the
+  fixes for release on the dev branch.

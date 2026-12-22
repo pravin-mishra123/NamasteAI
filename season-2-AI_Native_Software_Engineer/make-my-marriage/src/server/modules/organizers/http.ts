@@ -9,13 +9,15 @@ import { inviteInput } from "@/lib/contracts/organizers";
 import { currentWedding } from "../wedding/workspace";
 import { roster, historyPage, manage, type Command } from "./team";
 import { removeManager } from "./remove";
+import { changeRole } from "./roles";
 const pagination = z.object({
   page: z.coerce.number().int().min(1).max(1000000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 export async function organizers(
   request: Request,
-  action: "list" | "history" | "create" | "resend" | "revoke" | "remove",
+  action:
+    "list" | "history" | "create" | "resend" | "revoke" | "remove" | "role",
   id?: string,
 ) {
   const { fail, ok, noContent, list } = responses();
@@ -40,16 +42,44 @@ export async function organizers(
     if (action === "list") return ok(await roster(user.weddingId));
     if (user.role !== "ADMIN")
       return fail(403, "FORBIDDEN", "Only Admins can manage organizers.");
-    if (action === "remove") {
-      const missing = () => fail(404, "NOT_FOUND", "Manager not found.");
+    if (action === "remove" || action === "role") {
+      const missing = () => fail(404, "NOT_FOUND", "Organizer not found.");
       if (!id || !/^[a-f0-9]{24}$/.test(id)) return missing();
       const tag = request.headers.get("if-match")?.trim();
       if (!tag)
         return fail(
           428,
           "PRECONDITION_REQUIRED",
-          "Load the organizer list before removing a Manager.",
+          "Load the organizer list before making changes.",
         );
+      if (action === "role") {
+        if (
+          !/^application\/json(?:;|$)/i.test(
+            request.headers.get("content-type") ?? "",
+          )
+        )
+          return fail(415, "UNSUPPORTED_MEDIA_TYPE", "Send JSON.");
+        const body = await readJson(request);
+        if (body.status !== 200)
+          return fail(body.status, "INVALID_BODY", "Invalid request.");
+        const parsed = z
+          .strictObject({ role: z.enum(["ADMIN", "MANAGER"]) })
+          .safeParse(body.value);
+        if (!parsed.success)
+          return fail(400, "VALIDATION_ERROR", "Choose Admin or Manager.");
+        const result = await changeRole(user, id, parsed.data.role, tag);
+        if (result === "denied")
+          return fail(
+            403,
+            "FORBIDDEN",
+            "Only the Wedding Creator can change another organizer’s role.",
+          );
+        if (result === "limit")
+          return fail(409, "CO_ADMIN_LIMIT", "A Co-Admin is already assigned.");
+        if (result === "stale")
+          return fail(412, "MEMBERSHIP_CHANGED", "Refresh the organizer list.");
+        return result === "updated" ? noContent() : missing();
+      }
       const result = await removeManager(user, id, tag);
       if (result === "denied")
         return fail(403, "FORBIDDEN", "Admin access required.");

@@ -9,6 +9,8 @@ import {
   Mail,
   Plus,
   Crown,
+  ShieldCheck,
+  ShieldMinus,
   EllipsisVertical,
   Send,
   UserMinus,
@@ -16,8 +18,11 @@ import {
   X,
 } from "lucide-react";
 import type { Member, Invite } from "@/lib/contracts/organizers";
+import { subscribeToSessionChanges } from "../auth/session-sync";
 import { InviteDialog, type Task } from "./invite-dialog";
 import { RemoveDialog } from "./remove-dialog";
+import { RoleDialog } from "./role-dialog";
+import { Modal } from "../events/modal";
 import ui from "../events/manage.module.css";
 import s from "./team.module.css";
 
@@ -35,8 +40,18 @@ export function Team({
   timezone: string;
 }) {
   const router = useRouter();
+  useEffect(() => subscribeToSessionChanges(() => router.refresh()), [router]);
   const [task, setTask] = useState<Task | null>(null);
   const [removing, setRemoving] = useState<Member | null>(null);
+  const [changing, setChanging] = useState<Member | null>(null);
+  const creator = members.some((m) => m.id === current && m.isCreator);
+  const occupied = members.some((m) => !m.isCreator && m.role === "ADMIN");
+  const lostAccess = invitations === null && !!(changing || removing || task);
+  function resetActions() {
+    setChanging(null);
+    setRemoving(null);
+    setTask(null);
+  }
   const [toast, setToast] = useState<ReactNode>("");
   useEffect(() => {
     if (!toast) return;
@@ -86,9 +101,9 @@ export function Team({
           </strong>
           {invitations && (
             <p>
-              Admins can invite and manage organizers. Managers can help plan
-              the wedding, manage events, tasks, expenses, vendors and guests,
-              but cannot manage organizers.
+              {creator
+                ? "The Wedding Creator can assign one Co-Admin. Both Admins can manage Managers and invitations. Managers can help plan the wedding but cannot manage organizers."
+                : "As a Co-Admin, you can manage Managers and invitations. Only the Wedding Creator can change organizer roles."}
             </p>
           )}
         </div>
@@ -141,7 +156,13 @@ export function Team({
                         {!pending && row.isCreator && (
                           <small>
                             <Crown size={13} />
-                            Workspace Creator
+                            Wedding Creator
+                          </small>
+                        )}
+                        {!pending && !row.isCreator && row.role === "ADMIN" && (
+                          <small>
+                            <ShieldCheck size={13} />
+                            Co-Admin
                           </small>
                         )}
                         {row.id === current && <small>You</small>}
@@ -170,7 +191,7 @@ export function Team({
                   {invitations && (
                     <td className={s.actions}>
                       {pending ||
-                      (row.role === "MANAGER" &&
+                      ((row.role === "MANAGER" || creator) &&
                         !row.isCreator &&
                         row.id !== current) ? (
                         <DropdownMenu.Root>
@@ -208,16 +229,55 @@ export function Team({
                                   </DropdownMenu.Item>
                                 </>
                               ) : (
-                                <DropdownMenu.Item
-                                  className="text-destructive"
-                                  onSelect={() => {
-                                    setToast("");
-                                    setRemoving(row);
-                                  }}
-                                >
-                                  <UserMinus />
-                                  Remove Manager
-                                </DropdownMenu.Item>
+                                <>
+                                  {creator && (
+                                    <DropdownMenu.Item
+                                      className={s.roleItem}
+                                      disabled={
+                                        occupied && row.role === "MANAGER"
+                                      }
+                                      onSelect={() => {
+                                        setToast("");
+                                        setChanging(row);
+                                      }}
+                                    >
+                                      {row.role === "MANAGER" ? (
+                                        <>
+                                          <ShieldCheck />
+                                          <span>
+                                            Promote to Admin
+                                            {occupied && (
+                                              <small className="mt-1 block max-w-44 text-xs font-normal text-muted-foreground">
+                                                Only one Co-Admin is allowed per
+                                                wedding.
+                                              </small>
+                                            )}
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <ShieldMinus />
+                                          Demote to Manager
+                                        </>
+                                      )}
+                                    </DropdownMenu.Item>
+                                  )}
+                                  {row.role === "MANAGER" && (
+                                    <DropdownMenu.Item
+                                      className={
+                                        (creator ? "border-t " : "") +
+                                        "text-destructive"
+                                      }
+                                      onSelect={() => {
+                                        setToast("");
+                                        setRemoving(row);
+                                      }}
+                                    >
+                                      <UserMinus />
+                                      Remove Manager
+                                    </DropdownMenu.Item>
+                                  )}
+                                </>
                               )}
                             </DropdownMenu.Content>
                           </DropdownMenu.Portal>
@@ -250,7 +310,42 @@ export function Team({
           </div>
         )}
       </section>
-      {removing && (
+      {lostAccess && (
+        <Modal
+          className={s.dialog}
+          icon={<Info />}
+          title="Your permissions have changed"
+          description="You no longer have permission to manage organizers. Your wedding access remains active."
+          close={resetActions}
+        >
+          <button className={s.primary + " mt-6 w-full"} onClick={resetActions}>
+            Continue
+          </button>
+        </Modal>
+      )}
+      {invitations && changing && (
+        <RoleDialog
+          member={changing}
+          close={resetActions}
+          done={(updated) => {
+            const promoted = changing.role === "MANAGER";
+            if (updated)
+              setToast(
+                <>
+                  <strong className="block">
+                    {promoted
+                      ? "Manager promoted successfully"
+                      : "Role updated successfully"}
+                  </strong>
+                  {changing.name} is now a {promoted ? "Co-Admin" : "Manager"}.
+                </>,
+              );
+            resetActions();
+            router.refresh();
+          }}
+        />
+      )}
+      {invitations && removing && (
         <RemoveDialog
           member={removing}
           close={() => setRemoving(null)}
@@ -269,7 +364,7 @@ export function Team({
           }}
         />
       )}
-      {task && (
+      {invitations && task && (
         <InviteDialog
           task={task}
           date={date}

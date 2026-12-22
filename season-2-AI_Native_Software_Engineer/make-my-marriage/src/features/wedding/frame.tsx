@@ -40,7 +40,11 @@ export function WeddingFrame({
             {user.name}
           </span>
           <span className="mx-1 h-4 border-l" />
-          <Logout accountId={user.id} weddingId={user.weddingId} />
+          <Logout
+            accountId={user.id}
+            weddingId={user.weddingId}
+            role={user.role}
+          />
         </div>
       </header>
       <main className={styles.main}>

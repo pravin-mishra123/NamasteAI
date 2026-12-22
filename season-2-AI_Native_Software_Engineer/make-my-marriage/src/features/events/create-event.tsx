@@ -60,19 +60,25 @@ export function CreateEvent({
   initial,
   date,
   returnTo,
-  event,
+  event: latestEvent,
 }: {
   returnTo: string;
   date?: string;
   initial: EventContext;
   event?: EventData;
 }) {
-  const [conflict, setConflict] = useState(false);
+  // React Hook Form retains its defaults across router.refresh(). Keep the
+  // schedule and If-Match revision tied to that same snapshot.
+  const [event] = useState(latestEvent);
+  const [rejected, setRejected] = useState(false);
   const [leave, setLeave] = useState<string | null>(null);
   const leaving = useRef(false);
   const [wedding, setWedding] = useState(initial);
   const { timezone } = wedding;
-  const review = wedding.revision !== initial.revision;
+  const editTag = event && eventTag(event, wedding.revision);
+  const latestTag = latestEvent && eventTag(latestEvent, initial.revision);
+  const conflict = rejected || editTag !== latestTag;
+  const review = !event && wedding.revision !== initial.revision;
   const reviewNote = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (review) reviewNote.current?.focus();
@@ -127,13 +133,13 @@ export function CreateEvent({
   const end = useWatch({ control, name: "end" });
   const submit = async (input: EventInput) => {
     try {
-      if (event) {
+      if (event && editTag) {
         if (!isDirty || conflict) return;
         const result = await fetch("/api/v1/events/" + event.id, {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
-            "If-Match": eventTag(event, wedding.revision),
+            "If-Match": editTag,
           },
           body: JSON.stringify({
             ...input,
@@ -161,7 +167,7 @@ export function CreateEvent({
           result.status === 412 ||
           result.status === 404
         ) {
-          setConflict(true);
+          setRejected(true);
           return;
         }
         if (!result.ok) {
@@ -263,8 +269,8 @@ export function CreateEvent({
       )}
       {conflict && (
         <div role="alert" className={ui.warning}>
-          The event status or wedding details have changed. Reload the latest
-          details before saving your changes.{" "}
+          The event or wedding details have changed. Reload the latest details
+          before saving your changes.{" "}
           <button
             onClick={() => {
               leaving.current = true;

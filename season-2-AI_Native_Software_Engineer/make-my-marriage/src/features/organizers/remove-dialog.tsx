@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Info,
   LogOut,
@@ -22,6 +23,7 @@ export function RemoveDialog({
   done: (removed: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
   const [error, setError] = useState("");
   const [changed, setChanged] = useState("");
   const sending = useRef(false);
@@ -33,7 +35,9 @@ export function RemoveDialog({
     try {
       const response = await fetch("/api/v1/organizers/" + member.id, {
         method: "DELETE",
-        headers: { "If-Match": membershipTag(member.joinedAt) },
+        headers: {
+          "If-Match": membershipTag(member.joinedAt, member.roleRevision),
+        },
       });
       if (response.status === 204) return done(true);
       if (response.status === 401)
@@ -46,10 +50,12 @@ export function RemoveDialog({
         return setChanged(
           "This membership has changed. Review the current organizer list before removing anyone.",
         );
-      if (response.status === 403)
+      if (response.status === 403) {
+        router.refresh();
         return setChanged(
           "Only Admins can remove Managers. Refresh the list to check your access.",
         );
+      }
       if (response.status === 429)
         return setError(
           "Too many requests. Please wait a minute before trying again.",

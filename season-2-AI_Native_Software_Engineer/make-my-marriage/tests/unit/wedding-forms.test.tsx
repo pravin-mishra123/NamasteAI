@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { WeddingForm } from "@/features/wedding/form";
 import { Overview } from "@/features/wedding/overview";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 test("both wedding forms prevent native GET submissions before hydration", () => {
   const setup = renderToStaticMarkup(<WeddingForm />);

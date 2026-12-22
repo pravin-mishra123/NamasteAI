@@ -1,10 +1,9 @@
 import "server-only";
 import mongoose from "mongoose";
 import type { PublicUser } from "@/lib/contracts/auth";
-import { membershipTag } from "@/lib/contracts/organizers";
+import { currentTag } from "./roles";
 import { User, Session } from "../auth/models";
 import { Wedding } from "../wedding/models";
-import { Invitation } from "./models";
 
 export async function removeManager(
   actor: PublicUser,
@@ -30,18 +29,12 @@ export async function removeManager(
       }).session(session))
     )
       return "denied";
-    const target = await User.exists(manager).session(session);
-    if (!target) return "missing";
-    const last = await Invitation.findOne({
-      weddingId,
-      acceptedBy: target._id,
-      status: "ACCEPTED",
-    })
-      .sort({ acceptedAt: -1 })
-      .select("acceptedAt")
+    const target = await User.findOne(manager)
+      .select("roleRevision")
       .session(session)
       .lean();
-    if (expected !== membershipTag(last?.acceptedAt?.toISOString() ?? null))
+    if (!target) return "missing";
+    if (expected !== (await currentTag(weddingId, target, session)))
       return "stale";
     // Serialize against joins, wedding edits and event writes on the same root.
     const root = await Wedding.updateOne(

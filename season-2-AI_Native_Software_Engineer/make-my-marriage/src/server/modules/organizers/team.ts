@@ -18,7 +18,7 @@ export async function roster(weddingId: string): Promise<Member[]> {
     status: "ACTIVE",
     role: { $in: ["ADMIN", "MANAGER"] },
   })
-    .select("name email role")
+    .select("name email role roleRevision")
     .sort({ role: 1, name: 1 })
     .lean();
   const joins = await Invitation.find({ weddingId, status: "ACCEPTED" })
@@ -36,6 +36,7 @@ export async function roster(weddingId: string): Promise<Member[]> {
       name: user.name,
       email: user.email,
       role: user.role!,
+      roleRevision: user.roleRevision ?? 0,
       isCreator,
       joinedAt: isCreator
         ? wedding.createdAt.toISOString()
