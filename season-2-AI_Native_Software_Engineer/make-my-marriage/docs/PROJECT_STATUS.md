@@ -13,9 +13,9 @@ test sender. The deployed retry schedule still needs verification.
 Retries reuse the original event, and changes to wedding settings require
 organizers to review the time zone before saving a new event.
 
-Wedding Events Phase 4 coordinator assignment is implemented. Code review
+Wedding Events Phase 4 coordinator assignment is on `dev`. Code review
 and manual QA findings have been addressed. Browser retesting remains
-pending. Phase 5 covers event images and publishing.
+pending. Phase 5 is planned for event cover images and publishing.
 
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
 Signed-in visitors can continue setup or go directly to their dashboard.
@@ -382,7 +382,10 @@ organizers. Upcoming events support assignment, reassignment and unassignment.
 Completed and cancelled events remain read-only. Assignment grants no new
 permissions. Implementation and application testing are pending.
 
-## 2026-12-29 — Wedding Events Phase 4 implementation
+## 2026-12-29 — Wedding Events Phase 4 pushed to dev
+
+Pushed coordinator assignment, review fixes, tests and API documentation
+to GitHub in [afac5ff](https://github.com/pravin-mishra123/NamasteAI/commit/afac5ff2905d2f53f3a3bba80d39f4d09c6f5e7f).
 
 - Organizers can select themselves or another active organizer from their
   wedding, change the coordinator or leave an event unassigned. The form
@@ -402,5 +405,6 @@ permissions. Implementation and application testing are pending.
   with unsaved changes requires explicit confirmation.
 - All 37 unit tests passed, including conflict recovery and read-only states.
   Formatting, lint, type checks and the production build passed.
-- Pending manual QA covers the desktop and mobile picker, keyboard navigation,
-  retry after a failed roster request and removal in another tab.
+- Browser retesting remains for desktop and mobile assignment links,
+  duplicate names, keyboard navigation, roster retry and draft recovery
+  after removing a Manager in another tab.
