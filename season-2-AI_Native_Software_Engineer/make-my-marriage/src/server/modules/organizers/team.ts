@@ -8,7 +8,7 @@ import { Wedding } from "../wedding/models";
 import { Invitation, InviteMail, type Grant } from "./models";
 import { compose } from "./mail";
 
-export async function roster(weddingId: string): Promise<Member[]> {
+async function activeTeam(weddingId: string) {
   const wedding = await Wedding.findOne({ _id: weddingId, status: "ACTIVE" })
     .select("creatorId createdAt")
     .lean();
@@ -21,6 +21,21 @@ export async function roster(weddingId: string): Promise<Member[]> {
     .select("name email role roleRevision")
     .sort({ role: 1, name: 1 })
     .lean();
+  return { users, wedding };
+}
+
+export async function coordinatorDirectory(weddingId: string) {
+  const { users, wedding } = await activeTeam(weddingId);
+  return users.map((user) => ({
+    id: String(user._id),
+    name: user.name,
+    role: user.role!,
+    isCreator: String(user._id) === String(wedding.creatorId),
+  }));
+}
+
+export async function roster(weddingId: string): Promise<Member[]> {
+  const { users, wedding } = await activeTeam(weddingId);
   const joins = await Invitation.find({ weddingId, status: "ACCEPTED" })
     .select("acceptedBy acceptedAt")
     .sort({ acceptedAt: 1 })

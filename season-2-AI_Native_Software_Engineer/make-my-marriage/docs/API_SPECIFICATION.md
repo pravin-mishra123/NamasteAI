@@ -193,7 +193,15 @@ Optional fields are endsAt, location.addressLine1, location.mapsUrl (HTTPS
 Google Maps), dressCode and description. Organizers enter times on one
 wedding-local date. The API accepts UTC instants. New events are unpublished
 and status is server-controlled. Lists sort by start then ID and include all
-statuses. Overview counts all events. Editing and cancellation follow later.
+statuses. Overview counts all events.
+
+Phase 4 accepts an optional coordinatorId on creation and edits. Use the
+account ID of one active organizer in this wedding, including the caller.
+On PATCH, omit to preserve or send null to unassign. An unavailable or
+out-of-scope organizer returns 422 COORDINATOR_UNAVAILABLE. The normal
+revision and event status checks still apply. Event responses include the
+assigned ID only. Use the organizer roster for display names and roles.
+Assignment grants no permissions and Manager removal clears assignments.
 
 **GET /api/v1/events/{id}** — O · 200
 
@@ -929,7 +937,7 @@ The OpenAPI YAML is the authoritative machine-readable representation of structu
 | description | string | O |
 | dressCode | string | O |
 | coverMediaId | string | O |
-| coordinatorId | string | O |
+| coordinatorId | string or null | O |
 | status | UPCOMING/CANCELLED (send alone) | O |
 | published | boolean | O |
 

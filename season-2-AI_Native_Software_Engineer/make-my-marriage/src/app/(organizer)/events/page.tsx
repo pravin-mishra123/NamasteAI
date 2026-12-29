@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { coordinatorDirectory } from "@/server/modules/organizers/team";
 import { calendarMonth } from "@/server/modules/events/calendar";
 import { Calendar } from "@/features/events/calendar";
 import {
@@ -33,10 +34,15 @@ export default async function Events({
   if (params.view === "calendar") {
     if (!selected)
       redirect(calendarUrl(wedding.weddingDate.slice(0, 10), q, status));
-    const data = await calendarMonth(wedding, selected, query.data);
+    const [data, coordinators] = await Promise.all([
+      calendarMonth(wedding, selected, query.data),
+      coordinatorDirectory(wedding.id),
+    ]);
     return (
       <EventFrame user={user} wedding={wedding}>
         <Calendar
+          current={user.id}
+          coordinators={coordinators}
           key={data.month}
           data={data}
           initial={selected}
@@ -48,7 +54,10 @@ export default async function Events({
       </EventFrame>
     );
   }
-  const { data, pagination } = await listEvents(wedding, query.data);
+  const [{ data, pagination }, coordinators] = await Promise.all([
+    listEvents(wedding, query.data),
+    coordinatorDirectory(wedding.id),
+  ]);
   if (pagination.page > Math.max(1, pagination.totalPages))
     redirect(
       eventUrl(q, status, {
@@ -59,6 +68,8 @@ export default async function Events({
   return (
     <EventFrame user={user} wedding={wedding}>
       <Schedule
+        current={user.id}
+        coordinators={coordinators}
         calendarDate={calendarDate}
         weddingDate={wedding.weddingDate.slice(0, 10)}
         events={data}

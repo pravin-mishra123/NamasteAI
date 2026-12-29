@@ -47,6 +47,7 @@ export default async function EditPage({
           Update the details of your wedding celebration.
         </p>
         <CreateEvent
+          current={user.id}
           key={event.id}
           returnTo={returnTo}
           initial={{

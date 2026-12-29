@@ -647,6 +647,7 @@ test("removal revokes every session, preserves history and unassigns only this w
   const kept = await records.findOne({ _id: event.insertedId });
   expect(kept).toMatchObject({ name: "Keep", createdBy: { userId: uid } });
   expect(kept).not.toHaveProperty("coordinatorId");
+  expect(kept?.__v).toBe(1);
   expect((await Invitation.findById(inviteId))?.status).toBe("ACCEPTED");
   expect((await (await roster(new Request(url))).json()).data).toHaveLength(1);
   expect((await create(email)).status).toBe(201);

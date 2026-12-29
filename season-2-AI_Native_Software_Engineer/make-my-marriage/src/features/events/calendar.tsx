@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { CoordinatorLabel, type Directory } from "./coordinator";
 import Image from "next/image";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -37,7 +38,7 @@ function label(
     timeZone: "UTC",
   });
 }
-type Props = {
+type Props = Directory & {
   data: MonthData;
   initial: string;
   query: string;
@@ -46,6 +47,8 @@ type Props = {
   revision: number;
 };
 export function Calendar({
+  current,
+  coordinators,
   data,
   initial,
   query,
@@ -116,6 +119,13 @@ export function Calendar({
         <p>
           <MapPin />
           {event.location.venueName}, {event.location.city}
+        </p>
+        <p>
+          <CoordinatorLabel
+            id={event.coordinatorId}
+            current={current}
+            coordinators={coordinators}
+          />
         </p>
         {event.dressCode && (
           <p>

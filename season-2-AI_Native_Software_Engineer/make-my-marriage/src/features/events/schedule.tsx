@@ -20,7 +20,8 @@ import { Filters } from "./filters";
 import { ScheduleHeader } from "./schedule-header";
 import { eventPath } from "./calendar-links";
 import { eventUrl, statusLabels } from "./time";
-type Props = {
+import { CoordinatorLabel, type Directory } from "./coordinator";
+type Props = Directory & {
   weddingDate: string;
   calendarDate?: string;
   events: EventData[];
@@ -31,6 +32,8 @@ type Props = {
   status: string;
 };
 export function Schedule({
+  current,
+  coordinators,
   weddingDate,
   calendarDate,
   events,
@@ -188,6 +191,13 @@ export function Schedule({
                             </>
                           )}
                         </span>
+                      </span>
+                      <span>
+                        <CoordinatorLabel
+                          id={event.coordinatorId}
+                          current={current}
+                          coordinators={coordinators}
+                        />
                       </span>
                       {event.dressCode && (
                         <span>

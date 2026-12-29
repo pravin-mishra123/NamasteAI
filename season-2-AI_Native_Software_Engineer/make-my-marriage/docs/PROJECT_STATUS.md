@@ -1,6 +1,6 @@
 # Make My Marriage project status
 
-Last updated 2026-12-22
+Last updated 2026-12-29
 
 ## Current status
 
@@ -12,6 +12,10 @@ Live invitation delivery and acceptance were verified using the Resend
 test sender. The deployed retry schedule still needs verification.
 Retries reuse the original event, and changes to wedding settings require
 organizers to review the time zone before saving a new event.
+
+Wedding Events Phase 4 coordinator assignment is implemented. Code review
+and manual QA findings have been addressed. Browser retesting remains
+pending. Phase 5 covers event images and publishing.
 
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
 Signed-in visitors can continue setup or go directly to their dashboard.
@@ -358,3 +362,45 @@ or create an account, and confirm that they want to join the wedding.
   replacement. Formatting, lint, type checks and the production build passed.
 - Code review and manual QA are complete. The project owner approved the
   fixes for release on the dev branch.
+
+## 2026-12-22 — Wedding Events Phase 4 designs finalized
+
+Fetched all 26 coordinator screens from the
+[Make My Marriage Stitch project](https://stitch.withgoogle.com/projects/4748864250693620260)
+and checked their content against the three approved prompts.
+
+- **8 form screens** cover event creation and editing across desktop, tablet
+  and mobile, including the desktop dropdown and mobile selection sheet.
+- **10 display screens** cover event lists, assigned and unassigned event
+  details, and the selected day's agenda on the calendar.
+- **8 interaction screens** cover search results, no matches, a creator-only
+  roster, an unavailable coordinator, loading failure, and confirmation of
+  assignment or removal.
+
+The planned flow allows one optional coordinator from the wedding's active
+organizers. Upcoming events support assignment, reassignment and unassignment.
+Completed and cancelled events remain read-only. Assignment grants no new
+permissions. Implementation and application testing are pending.
+
+## 2026-12-29 — Wedding Events Phase 4 implementation
+
+- Organizers can select themselves or another active organizer from their
+  wedding, change the coordinator or leave an event unassigned. The form
+  uses a searchable desktop picker and a mobile bottom sheet.
+- Event cards, event details and the calendar agenda show the coordinator.
+  Assignment links on upcoming events open the picker in the edit form.
+  Cancelled and completed events show the assignment without edit controls.
+- The picker reloads the roster on tab return. A removed selection prompts
+  the organizer to choose again without clearing the other fields. Removing
+  a Manager clears their assignments and advances affected event revisions.
+- All 30 integration tests passed, including wedding isolation, self-assignment,
+  reassignment, unassignment, inactive accounts and stale edits.
+- Assignment links open the picker and duplicate names show email addresses.
+  Manager removal explains that events are preserved and assignments cleared.
+- After a wedding revision conflict, the editor retries once for the same
+  wedding and time zone using the original event revision and draft. Reloading
+  with unsaved changes requires explicit confirmation.
+- All 37 unit tests passed, including conflict recovery and read-only states.
+  Formatting, lint, type checks and the production build passed.
+- Pending manual QA covers the desktop and mobile picker, keyboard navigation,
+  retry after a failed roster request and removal in another tab.

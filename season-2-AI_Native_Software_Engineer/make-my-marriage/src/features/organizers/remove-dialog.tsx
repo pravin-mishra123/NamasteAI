@@ -135,7 +135,8 @@ export function RemoveDialog({
           </p>
           <p>
             <ShieldCheck />
-            Existing wedding information and events will be preserved.
+            This Manager will be unassigned from all events they coordinate. The
+            events themselves will be preserved.
           </p>
           <p>
             <UserPlus />

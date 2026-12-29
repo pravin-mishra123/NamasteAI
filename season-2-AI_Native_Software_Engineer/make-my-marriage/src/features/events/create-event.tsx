@@ -1,18 +1,16 @@
 "use client";
 import { useMemo, useState, useRef, useEffect, type ReactNode } from "react";
-import { weddingTag, type WeddingData } from "@/lib/contracts/wedding";
+import { weddingTag } from "@/lib/contracts/wedding";
+import { saveEdit, type EventContext } from "./save-edit";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Globe, MapPin, Link2, Shirt } from "lucide-react";
 import { sessionEnded } from "@/features/auth/session-sync";
 import { useHydrated } from "@/features/wedding/use-hydrated";
 import { eventForm, editDefaults } from "./event-form";
-import {
-  eventTag,
-  type EventData,
-  type EventInput,
-} from "@/lib/contracts/events";
+import { type EventData, type EventInput } from "@/lib/contracts/events";
 import { Modal } from "./modal";
+import { CoordinatorPicker } from "./coordinator-picker";
 import { notifyEvent } from "./success";
 import ui from "./manage.module.css";
 import { zoneLabel } from "./time";
@@ -55,14 +53,15 @@ const suggestions = [
   "Wedding",
   "Reception",
 ];
-type EventContext = Pick<WeddingData, "id" | "timezone" | "revision">;
 export function CreateEvent({
+  current: currentUser,
   initial,
   date,
   returnTo,
   event: latestEvent,
 }: {
   returnTo: string;
+  current: string;
   date?: string;
   initial: EventContext;
   event?: EventData;
@@ -70,14 +69,21 @@ export function CreateEvent({
   // React Hook Form retains its defaults across router.refresh(). Keep the
   // schedule and If-Match revision tied to that same snapshot.
   const [event] = useState(latestEvent);
+  const [coordinatorId, setCoordinatorId] = useState(event?.coordinatorId);
+  const [unavailable, setUnavailable] = useState(false);
+  const reassigned = coordinatorId !== event?.coordinatorId;
   const [rejected, setRejected] = useState(false);
   const [leave, setLeave] = useState<string | null>(null);
   const leaving = useRef(false);
   const [wedding, setWedding] = useState(initial);
   const { timezone } = wedding;
-  const editTag = event && eventTag(event, wedding.revision);
-  const latestTag = latestEvent && eventTag(latestEvent, initial.revision);
-  const conflict = rejected || editTag !== latestTag;
+  const conflict =
+    rejected ||
+    (!!event &&
+      (event.id !== latestEvent?.id ||
+        event.revision !== latestEvent.revision ||
+        wedding.id !== initial.id ||
+        timezone !== initial.timezone));
   const review = !event && wedding.revision !== initial.revision;
   const reviewNote = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -92,12 +98,13 @@ export function CreateEvent({
     setValue,
     setError,
     handleSubmit,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { errors, isSubmitting, isDirty: fieldsChanged },
   } = useForm({
     resolver: zodResolver(schema),
     mode: "onTouched",
     defaultValues: event ? editDefaults(event, timezone) : { date, end: "" },
   });
+  const isDirty = fieldsChanged || reassigned;
   useEffect(() => {
     if (!event || !isDirty) return;
     function unload(e: BeforeUnloadEvent) {
@@ -132,17 +139,25 @@ export function CreateEvent({
   const name = useWatch({ control, name: "name" });
   const end = useWatch({ control, name: "end" });
   const submit = async (input: EventInput) => {
+    if (unavailable) return;
+    async function coordinatorError(response: Response) {
+      if (
+        response.status !== 422 ||
+        (await response.json()).error?.code !== "COORDINATOR_UNAVAILABLE"
+      )
+        return false;
+      setUnavailable(true);
+      return true;
+    }
     try {
-      if (event && editTag) {
+      if (event) {
         if (!isDirty || conflict) return;
-        const result = await fetch("/api/v1/events/" + event.id, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            "If-Match": editTag,
-          },
-          body: JSON.stringify({
+        const result = await saveEdit(
+          event,
+          wedding,
+          JSON.stringify({
             ...input,
+            coordinatorId: reassigned ? (coordinatorId ?? null) : undefined,
             startsAt:
               input.startsAt === event.startsAt ? undefined : input.startsAt,
             endsAt:
@@ -157,7 +172,8 @@ export function CreateEvent({
               mapsUrl: input.location.mapsUrl ?? null,
             },
           }),
-        });
+        );
+        if (await coordinatorError(result)) return;
         if (result.status === 401) {
           leaving.current = true;
           return window.location.replace("/access-check");
@@ -177,11 +193,13 @@ export function CreateEvent({
           return;
         }
         leaving.current = true;
-        notifyEvent("updated");
+        notifyEvent(
+          !reassigned ? "updated" : coordinatorId ? "assigned" : "unassigned",
+        );
         window.location.replace(returnTo);
         return;
       }
-      const body = JSON.stringify(input);
+      const body = JSON.stringify({ ...input, coordinatorId });
       if (!attempt.current || attempt.current.body !== body) {
         attempt.current = { body, key: crypto.randomUUID() };
       }
@@ -194,6 +212,7 @@ export function CreateEvent({
         },
         body,
       });
+      if (await coordinatorError(response)) return;
       if (response.status === 401)
         return window.location.replace("/access-check");
       if (response.status === 412) {
@@ -259,7 +278,8 @@ export function CreateEvent({
               className={ui.danger}
               onClick={() => {
                 leaving.current = true;
-                window.location.assign(leave);
+                if (leave === window.location.href) window.location.reload();
+                else window.location.assign(leave);
               }}
             >
               Discard Changes
@@ -269,12 +289,12 @@ export function CreateEvent({
       )}
       {conflict && (
         <div role="alert" className={ui.warning}>
-          The event or wedding details have changed. Reload the latest details
-          before saving your changes.{" "}
+          The event or wedding details have changed. Reload to see the latest
+          details. {isDirty && "Reloading will discard your unsaved changes. "}
           <button
             onClick={() => {
-              leaving.current = true;
-              window.location.reload();
+              if (isDirty) setLeave(window.location.href);
+              else window.location.reload();
             }}
           >
             Reload Event
@@ -412,6 +432,16 @@ export function CreateEvent({
           </section>
           <section>
             <h2>Additional Details</h2>
+            <CoordinatorPicker
+              current={currentUser}
+              value={coordinatorId}
+              invalid={unavailable}
+              onUnavailable={setUnavailable}
+              onChange={(id) => {
+                setCoordinatorId(id);
+                setUnavailable(false);
+              }}
+            />
             <Field
               label="Dress Code"
               optional
@@ -466,7 +496,10 @@ export function CreateEvent({
           <button
             type="submit"
             disabled={
-              !hydrated || isSubmitting || (!!event && (!isDirty || conflict))
+              !hydrated ||
+              isSubmitting ||
+              unavailable ||
+              (!!event && (!isDirty || conflict))
             }
             className={styles.primary}
           >

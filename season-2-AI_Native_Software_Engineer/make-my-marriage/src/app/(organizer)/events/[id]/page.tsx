@@ -3,6 +3,7 @@ import { Details } from "@/features/events/details";
 import { scheduleContext } from "@/features/events/calendar-links";
 import { findEvent } from "@/server/modules/events/manage";
 import { notFound } from "next/navigation";
+import { coordinatorDirectory } from "@/server/modules/organizers/team";
 export const metadata = {
   title: "Event Details",
   robots: { index: false, follow: false },
@@ -21,6 +22,10 @@ export default async function EventPage({
   return (
     <EventFrame user={user} wedding={wedding}>
       <Details
+        current={user.id}
+        coordinators={
+          event.coordinatorId ? await coordinatorDirectory(wedding.id) : []
+        }
         backHref={backHref}
         event={event}
         timezone={wedding.timezone}

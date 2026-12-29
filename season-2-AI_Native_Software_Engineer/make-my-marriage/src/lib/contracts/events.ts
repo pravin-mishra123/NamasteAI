@@ -1,4 +1,7 @@
 import { z } from "zod";
+import type { Member } from "./organizers";
+
+export type Coordinator = Pick<Member, "id" | "name" | "role" | "isCreator">;
 
 const required = (label: string, max: number) =>
   z
@@ -41,6 +44,10 @@ function mapsLink(value: string) {
 const instant = z.iso
   .datetime({ precision: 3 })
   .or(z.iso.datetime({ precision: 0 }));
+const coordinatorId = z
+  .string()
+  .regex(/^[a-f0-9]{24}$/i)
+  .toLowerCase();
 export const eventFields = {
   name: required("an event name", 120),
   location: z.strictObject({
@@ -58,6 +65,7 @@ export const eventFields = {
 export const eventCreate = z
   .strictObject({
     ...eventFields,
+    coordinatorId: coordinatorId.optional(),
     startsAt: instant,
     endsAt: instant.optional(),
   })
@@ -97,6 +105,7 @@ export const eventPatch = z.union([
   z
     .strictObject({
       name: eventFields.name,
+      coordinatorId: coordinatorId.nullable(),
       startsAt: instant,
       endsAt: instant.nullable(),
       description: eventFields.description.nullable(),

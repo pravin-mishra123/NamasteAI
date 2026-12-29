@@ -5,6 +5,7 @@ const text = { type: String, required: true };
 const schema = new Schema(
   {
     weddingId: { type: Schema.Types.ObjectId, required: true },
+    coordinatorId: Schema.Types.ObjectId,
     idempotencyKey: { type: String, required: true, select: false },
     requestHash: { type: String, required: true, select: false },
     name: text,

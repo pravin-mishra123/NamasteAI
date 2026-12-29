@@ -7,6 +7,20 @@ import type { PublicUser } from "@/lib/contracts/auth";
 import { Temporal } from "@js-temporal/polyfill";
 import type { EventData, EventInput, EventQuery } from "@/lib/contracts/events";
 import { WeddingEvent, type EventRecord } from "./model";
+import { User } from "../auth/models";
+
+export async function activeCoordinator(
+  weddingId: string,
+  id: string,
+  session: mongoose.ClientSession,
+) {
+  return User.exists({
+    weddingId,
+    _id: id,
+    status: "ACTIVE",
+    role: { $in: ["ADMIN", "MANAGER"] },
+  }).session(session);
+}
 
 export function clock(timezone: string) {
   const now = new Date();
@@ -45,6 +59,7 @@ export function publicEvent(
   if (!location) throw new Error("Missing event location");
   return {
     revision: record.__v,
+    coordinatorId: record.coordinatorId?.toString(),
     id: record._id.toString(),
     name,
     startsAt: startsAt.toISOString(),
@@ -168,6 +183,11 @@ export async function createEvent(
         )
       )
         return "conflict" as const;
+      if (
+        input.coordinatorId &&
+        !(await activeCoordinator(weddingId, input.coordinatorId, session))
+      )
+        return "unavailable" as const;
       if (tag !== weddingTag(wedding)) return "stale" as const;
       // A read alone would allow a simultaneous timezone edit under snapshot isolation.
       const claim = await Wedding.updateOne(

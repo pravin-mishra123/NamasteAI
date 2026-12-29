@@ -66,7 +66,7 @@ export async function removeManager(
       .collection("events")
       .updateMany(
         { weddingId, coordinatorId: target._id },
-        { $unset: { coordinatorId: 1 } },
+        { $unset: { coordinatorId: 1 }, $inc: { __v: 1 } },
         { session },
       );
     return "removed";

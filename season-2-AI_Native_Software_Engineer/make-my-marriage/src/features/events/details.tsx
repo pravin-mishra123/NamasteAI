@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Identity, type Directory } from "./coordinator";
+import { UserRound, UserRoundPlus, ArrowLeftRight } from "lucide-react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -19,17 +21,20 @@ import styles from "./events.module.css";
 import ui from "./manage.module.css";
 
 export function Details({
+  coordinators,
+  current,
   backHref,
   event,
   timezone,
   revision,
-}: {
+}: Directory & {
   backHref: string;
   event: EventData;
   timezone: string;
   revision: number;
 }) {
   const { location, name, status, description, dressCode } = event;
+  const person = coordinators.find((m) => m.id === event.coordinatorId);
   const { day, month, fullDate, range, startTime, endTime, duration } =
     eventTimes(event, timezone);
   const badge = (
@@ -239,7 +244,44 @@ export function Details({
           )}
         </section>
       )}
-      <EventSuccess />
+      <section>
+        <h3>
+          <UserRound />
+          Event Coordinator
+        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            {person ? (
+              <Identity person={person} current={current} />
+            ) : (
+              <span className="text-muted-foreground">
+                {event.coordinatorId
+                  ? "Coordinator unavailable"
+                  : "No coordinator assigned"}
+              </span>
+            )}
+          </div>
+          {status === "UPCOMING" && (
+            <a
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 font-medium text-primary hover:bg-secondary"
+              href={eventPath(backHref, event.id + "/edit") + "#coordinator"}
+            >
+              {event.coordinatorId ? (
+                <>
+                  <ArrowLeftRight size={16} />
+                  Change Coordinator
+                </>
+              ) : (
+                <>
+                  <UserRoundPlus size={16} />
+                  Assign Coordinator
+                </>
+              )}
+            </a>
+          )}
+        </div>
+      </section>
+      <EventSuccess person={person?.name} eventName={name} />
     </div>
   );
 }

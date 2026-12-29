@@ -59,6 +59,12 @@ async function handle(request: Request) {
         "A valid Idempotency-Key is required.",
       );
     const result = await createEvent(user, wedding, parsed.data, key, tag);
+    if (result === "unavailable")
+      return fail(
+        422,
+        "COORDINATOR_UNAVAILABLE",
+        "Choose an active organizer from this wedding.",
+      );
     if (result === "stale")
       return fail(
         412,

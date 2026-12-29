@@ -6,6 +6,7 @@ import { Wedding } from "../wedding/models";
 import { WeddingEvent } from "./model";
 import {
   clock,
+  activeCoordinator,
   eventState,
   publicEvent,
   retiredKey,
@@ -68,6 +69,13 @@ export async function changeEvent(
       .session(session)
       .lean();
     if (!current) return { kind: "missing" } as const;
+    if (
+      patch &&
+      "coordinatorId" in patch &&
+      patch.coordinatorId &&
+      !(await activeCoordinator(wedding.id, patch.coordinatorId, session))
+    )
+      return { kind: "unavailable" } as const;
     if (eventTag({ id, revision: current.__v }, wedding.revision) !== tag)
       return { kind: "stale" } as const;
     if (patch) {

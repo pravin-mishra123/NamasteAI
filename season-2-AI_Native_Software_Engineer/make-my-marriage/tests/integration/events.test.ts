@@ -9,6 +9,8 @@ import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { GET, POST } from "@/app/api/v1/events/route";
 import { signup } from "@/server/modules/auth/signup";
+import { User } from "@/server/modules/auth/models";
+import { coordinatorDirectory } from "@/server/modules/organizers/team";
 import {
   createWedding,
   editWedding,
@@ -252,6 +254,91 @@ function item(
     { params: Promise.resolve({ id }) },
   );
 }
+test("coordinator selection is wedding scoped, optional and revision protected", async () => {
+  const other = await organizer("another-creator@example.com");
+  const foreign = (await findAccount(other.token))!;
+  const owner = await organizer("coordinator-owner@example.com");
+  const creator = (await findAccount(owner.token))!;
+  const wedding = (await currentWedding(creator))!;
+  const member = (await signup({
+    name: "Event Manager",
+    email: "event-manager@example.com",
+    password: "a long test password",
+  }))!;
+  const manager = member.account.id;
+  const scope = { _id: manager, weddingId: owner.id };
+  await User.updateOne(
+    { _id: manager },
+    { $set: { weddingId: owner.id, role: "MANAGER" } },
+  );
+  const directory = await coordinatorDirectory(owner.id);
+  expect(directory).toHaveLength(2);
+  expect(directory).toContainEqual({
+    id: manager,
+    name: "Event Manager",
+    role: "MANAGER",
+    isCreator: false,
+  });
+  expect((await add({ coordinatorId: "bad" })).status).toBe(400);
+  expect((await add({ coordinatorId: foreign.id })).status).toBe(422);
+  const key = crypto.randomUUID();
+  const { data } = await (
+    await add({ coordinatorId: creator.id }, origin, key)
+  ).json();
+  expect(data.coordinatorId).toBe(creator.id);
+  expect((await add({ coordinatorId: manager }, origin, key)).status).toBe(409);
+  token = member.token;
+  const match = eventTag(data, wedding.revision);
+  expect(
+    (await item(data.id, match, { coordinatorId: foreign.id })).status,
+  ).toBe(422);
+  const assigned = (
+    await (await item(data.id, match, { coordinatorId: manager })).json()
+  ).data;
+  expect(assigned.coordinatorId).toBe(manager);
+  expect((await findAccount(member.token))?.role).toBe("MANAGER");
+  expect((await item(data.id, match, { coordinatorId: null })).status).toBe(
+    412,
+  );
+  const edit = await item(data.id, eventTag(assigned, wedding.revision), {
+    description: "Keep assignment",
+  });
+  const saved = (await edit.json()).data;
+  expect(saved.coordinatorId).toBe(manager);
+  expect((await (await list()).json()).data[0].coordinatorId).toBe(manager);
+  const month = await calendarMonth(
+    wedding,
+    "2028-11-12",
+    eventQuery.parse({}),
+  );
+  expect(month.events[0].coordinatorId).toBe(manager);
+  token = owner.token;
+  const cleared = (
+    await (
+      await item(data.id, eventTag(saved, wedding.revision), {
+        coordinatorId: null,
+      })
+    ).json()
+  ).data;
+  expect(cleared).not.toHaveProperty("coordinatorId");
+  await User.updateOne(scope, { $set: { status: "DISABLED" } });
+  expect(await coordinatorDirectory(owner.id)).toHaveLength(1);
+  const latest = eventTag(cleared, wedding.revision);
+  const denied = await item(data.id, latest, { coordinatorId: manager });
+  expect(denied.status).toBe(422);
+  expect((await denied.json()).error.code).toBe("COORDINATOR_UNAVAILABLE");
+  const cancelled = (
+    await (await item(data.id, latest, { status: "CANCELLED" })).json()
+  ).data;
+  expect(
+    (
+      await item(data.id, eventTag(cancelled, wedding.revision), {
+        coordinatorId: creator.id,
+      })
+    ).status,
+  ).toBe(409);
+}, 30000);
+
 test("event edits enforce ownership, time ordering and concurrent revisions", async () => {
   const first = await organizer("edit@example.com");
   const { data } = await (await add({ description: "Note" })).json();

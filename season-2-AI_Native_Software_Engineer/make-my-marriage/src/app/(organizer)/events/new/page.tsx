@@ -32,6 +32,7 @@ export default async function NewEvent({
           Add a ceremony or celebration to your wedding schedule.
         </p>
         <CreateEvent
+          current={user.id}
           returnTo={backHref}
           date={selected}
           initial={{

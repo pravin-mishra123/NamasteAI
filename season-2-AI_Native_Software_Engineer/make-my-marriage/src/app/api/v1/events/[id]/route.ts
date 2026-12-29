@@ -54,6 +54,12 @@ async function handle(
       return fail(405, "METHOD_NOT_ALLOWED", "Unsupported action.");
     const result = await changeEvent(wedding, id, tag, patch);
     switch (result.kind) {
+      case "unavailable":
+        return fail(
+          422,
+          "COORDINATOR_UNAVAILABLE",
+          "Choose an active organizer from this wedding.",
+        );
       case "missing":
         return missing();
       case "stale":
