@@ -1,5 +1,24 @@
 import { expect, test, vi } from "vitest";
-import { subscribeToSessionChanges } from "@/features/auth/session-sync";
+import {
+  redirectAfterSessionEnd,
+  sessionEnded,
+  subscribeToSessionChanges,
+} from "@/features/auth/session-sync";
+
+test("session expiry releases the editor guard before the access check", () => {
+  const calls: string[] = [];
+  const browser = Object.assign(new EventTarget(), {
+    location: { replace: (path: string) => calls.push(path) },
+  });
+  browser.addEventListener(sessionEnded, () => calls.push("released"));
+  vi.stubGlobal("window", browser);
+  try {
+    redirectAfterSessionEnd("/access-check");
+    expect(calls).toEqual(["released", "/access-check"]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 test("roster refresh runs on tab return and cached restore, and stops on unmount", () => {
   const page = Object.assign(new EventTarget(), { hidden: true });

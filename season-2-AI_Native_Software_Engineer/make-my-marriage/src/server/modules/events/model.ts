@@ -6,6 +6,8 @@ const schema = new Schema(
   {
     weddingId: { type: Schema.Types.ObjectId, required: true },
     coordinatorId: Schema.Types.ObjectId,
+    coverMediaId: Schema.Types.ObjectId,
+    coverPosition: { type: Number, min: 0, max: 100 },
     idempotencyKey: { type: String, required: true, select: false },
     requestHash: { type: String, required: true, select: false },
     name: text,

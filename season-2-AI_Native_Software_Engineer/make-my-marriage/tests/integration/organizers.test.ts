@@ -19,6 +19,7 @@ import {
 import { GET as me } from "@/app/api/v1/auth/me/route";
 import { GET as wedding } from "@/app/api/v1/wedding/route";
 import { GET as events } from "@/app/api/v1/events/route";
+import { POST as uploadCover } from "@/app/api/v1/events/covers/route";
 import { membershipTag } from "@/lib/contracts/organizers";
 import { createWedding } from "@/server/modules/wedding/workspace";
 import { Invitation, InviteMail } from "@/server/modules/organizers/models";
@@ -686,7 +687,13 @@ test("organizer requests share a per-account minute window across reads and writ
         : GET(new Request(url)));
       expect(response.status).toBe(200);
     }
+    const upload = new Request(origin + "/api/v1/events/covers", {
+      method: "POST",
+      headers: { origin, "Content-Type": "image/png" },
+      body: "must not be read",
+    });
     for (const response of [
+      await uploadCover(upload),
       await action(data.id, "", true),
       await roster(new Request(url)),
       await GET(new Request(url)),
@@ -697,6 +704,7 @@ test("organizer requests share a per-account minute window across reads and writ
       expect(response.status).toBe(429);
       expect(response.headers.get("Retry-After")).toBe("50");
     }
+    expect(upload.bodyUsed).toBe(false);
     token = other.token;
     expect((await roster(new Request(url))).status).toBe(200);
     token = owner.token;

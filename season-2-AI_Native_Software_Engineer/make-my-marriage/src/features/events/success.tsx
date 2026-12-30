@@ -2,6 +2,8 @@
 import { useEffect, useRef } from "react";
 import { CheckCircle2 } from "lucide-react";
 const messages = {
+  published: "Event published successfully.",
+  unpublished: "Event unpublished successfully.",
   created: "Event created successfully.",
   updated: "Event updated successfully.",
   assigned: "Event updated successfully.",

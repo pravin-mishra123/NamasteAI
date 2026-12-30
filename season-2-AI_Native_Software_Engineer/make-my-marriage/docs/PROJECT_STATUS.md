@@ -1,21 +1,23 @@
 # Make My Marriage project status
 
-Last updated 2026-12-29
+Last updated 2026-12-30
 
 ## Current status
 
-Wedding creation, onboarding, the organizer overview (Phase 1) and wedding
-events (Phases 1 through 3) are complete. The calendar and event lifecycle
-changes passed organizer QA. Organizer Management Phases 1 through 4 are
+Wedding creation, onboarding and the organizer overview (Phase 1) are
+complete. Organizer Management Phases 1 through 4 are
 complete. Only the wedding creator can promote or demote a Co-Admin.
 Live invitation delivery and acceptance were verified using the Resend
 test sender. The deployed retry schedule still needs verification.
 Retries reuse the original event, and changes to wedding settings require
 organizers to review the time zone before saving a new event.
 
-Wedding Events Phase 4 coordinator assignment is on `dev`. Code review
-and manual QA findings have been addressed. Browser retesting remains
-pending. Phase 5 is planned for event cover images and publishing.
+All five planned Wedding Events phases are implemented. The calendar and
+event lifecycle passed organizer QA. Coordinator assignment, cover images
+and publication controls include the review and QA fixes. Browser retesting
+remains pending. Publication controls eligibility for the future wedding
+website. **Cloudflare R2 migration is required before production.** See
+[the migration checklist](#cloudflare-r2-migration-required-before-production).
 
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
 Signed-in visitors can continue setup or go directly to their dashboard.
@@ -408,3 +410,56 @@ to GitHub in [afac5ff](https://github.com/pravin-mishra123/NamasteAI/commit/afac
 - Browser retesting remains for desktop and mobile assignment links,
   duplicate names, keyboard navigation, roster retry and draft recovery
   after removing a Manager in another tab.
+
+## 2026-12-29 — Wedding Events Phase 5 implementation
+
+- Fetched 28 Stitch screens covering upload, display and publication. Create
+  and edit support optional cover upload, preview, progress, cancellation,
+  retry, replacement and confirmed removal. Cards and details display a
+  fallback when a cover is absent.
+- Organizers can publish upcoming events and unpublish published events,
+  including completed ones. New and reactivated events start unpublished.
+  Cancellation clears publication. Publication marks eligibility for the
+  future wedding website. It sends no notifications and grants no public access.
+- **Temporary storage** — Cloudflare R2 is not configured. The private
+  MongoDB `eventCovers` collection supports development and QA. The app
+  validates JPEG, PNG and WebP images (10 MiB, 40 MP maximum) and stores a
+  WebP preview up to 1600 × 900. Originals are not retained. Unattached
+  previews expire after 24 hours. Replacement, removal and event deletion
+  retire old previews when the event change commits.
+- All 31 integration tests passed, including image validation, wedding
+  isolation, replacement, stale writes, cleanup and publication transitions.
+  All 38 unit tests, lint, type checks and the production build passed.
+- 2026-12-30 QA fixes allow dropping a replacement onto the current cover.
+  New uploads retain the full frame. The editor and details share a 16:9
+  preview with Fit and adjustable Fill. Earlier cropped previews require
+  re-uploading the original photo to recover any discarded pixels.
+
+## 2026-12-30 — Wedding Events Phase 5 review and QA fixes
+
+- Cover uploads share the organizer limit of 120 requests per minute per
+  account. Throttled uploads return 429 and Retry-After before reading the
+  body. An expired session bypasses the unsaved-changes prompt on redirect.
+- Cancelling a published event now explains automatic unpublishing and the
+  need to publish again after reactivation.
+- Retest replacement by drag and drop, square photo framing, upload recovery
+  and publication confirmations on desktop and mobile.
+
+## Cloudflare R2 migration required before production
+
+R2 is not configured. Development and QA can continue with MongoDB.
+Adding credentials alone will not switch the storage provider.
+
+1. Configure a private R2 bucket, restricted server credentials and CORS for
+   the app origins. Keep secrets out of source control.
+2. Replace server-buffered uploads with signed staging uploads following
+   the [media API](API_SPECIFICATION.md). Retain rate limits, wedding access
+   checks, image validation and metadata stripping. Serve only validated
+   images through authorized reads. Schedule cleanup for abandoned uploads.
+3. Copy each referenced WebP from `eventCovers` into its wedding's private
+   storage. Preserve `coverMediaId`, `coverPosition` and publication state.
+   Only stored previews can be migrated. Original files are unavailable.
+4. Reconcile counts and verify image integrity, framing, cross-wedding
+   isolation, replacement and deletion. Account for writes during migration.
+   Keep MongoDB as a rollback option until R2 reads and writes are verified.
+   Then retire the temporary collection.

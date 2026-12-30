@@ -44,7 +44,9 @@ function mapsLink(value: string) {
 const instant = z.iso
   .datetime({ precision: 3 })
   .or(z.iso.datetime({ precision: 0 }));
-const coordinatorId = z
+export const coverLimit = 10 * 1024 * 1024;
+export const coverTypes = ["image/jpeg", "image/png", "image/webp"];
+const objectId = z
   .string()
   .regex(/^[a-f0-9]{24}$/i)
   .toLowerCase();
@@ -62,13 +64,17 @@ export const eventFields = {
   dressCode: optional(200),
   description: optional(2000),
 };
+const coverPosition = z.number().int().min(0).max(100);
 export const eventCreate = z
   .strictObject({
     ...eventFields,
-    coordinatorId: coordinatorId.optional(),
+    coordinatorId: objectId.optional(),
+    coverMediaId: objectId.optional(),
+    coverPosition: coverPosition.optional(),
     startsAt: instant,
     endsAt: instant.optional(),
   })
+  .refine((v) => v.coverPosition === undefined || !!v.coverMediaId)
   .refine(
     (value) =>
       !value.endsAt || Date.parse(value.endsAt) > Date.parse(value.startsAt),
@@ -101,11 +107,14 @@ export function eventTag(
 }
 const location = eventFields.location.shape;
 export const eventPatch = z.union([
+  z.strictObject({ published: z.boolean() }),
   z.strictObject({ status: z.enum(["CANCELLED", "UPCOMING"]) }),
   z
     .strictObject({
       name: eventFields.name,
-      coordinatorId: coordinatorId.nullable(),
+      coordinatorId: objectId.nullable(),
+      coverMediaId: objectId.nullable(),
+      coverPosition: coverPosition.nullable(),
       startsAt: instant,
       endsAt: instant.nullable(),
       description: eventFields.description.nullable(),

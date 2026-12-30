@@ -11,6 +11,7 @@ import { eventForm, editDefaults } from "./event-form";
 import { type EventData, type EventInput } from "@/lib/contracts/events";
 import { Modal } from "./modal";
 import { CoordinatorPicker } from "./coordinator-picker";
+import { CoverField } from "./cover-field";
 import { notifyEvent } from "./success";
 import ui from "./manage.module.css";
 import { zoneLabel } from "./time";
@@ -70,6 +71,11 @@ export function CreateEvent({
   // schedule and If-Match revision tied to that same snapshot.
   const [event] = useState(latestEvent);
   const [coordinatorId, setCoordinatorId] = useState(event?.coordinatorId);
+  const [coverMediaId, setCover] = useState(event?.coverMediaId);
+  const [coverPosition, setCoverPosition] = useState(event?.coverPosition);
+  const framingChanged = coverPosition !== event?.coverPosition;
+  const [uploading, setUploading] = useState(false);
+  const coverChanged = coverMediaId !== event?.coverMediaId;
   const [unavailable, setUnavailable] = useState(false);
   const reassigned = coordinatorId !== event?.coordinatorId;
   const [rejected, setRejected] = useState(false);
@@ -104,7 +110,7 @@ export function CreateEvent({
     mode: "onTouched",
     defaultValues: event ? editDefaults(event, timezone) : { date, end: "" },
   });
-  const isDirty = fieldsChanged || reassigned;
+  const isDirty = fieldsChanged || reassigned || coverChanged || framingChanged;
   useEffect(() => {
     if (!event || !isDirty) return;
     function unload(e: BeforeUnloadEvent) {
@@ -139,13 +145,18 @@ export function CreateEvent({
   const name = useWatch({ control, name: "name" });
   const end = useWatch({ control, name: "end" });
   const submit = async (input: EventInput) => {
-    if (unavailable) return;
-    async function coordinatorError(response: Response) {
-      if (
-        response.status !== 422 ||
-        (await response.json()).error?.code !== "COORDINATOR_UNAVAILABLE"
-      )
-        return false;
+    if (unavailable || uploading) return;
+    async function assignmentError(response: Response) {
+      if (response.status !== 422) return false;
+      const code = (await response.json()).error?.code;
+      if (code === "COVER_UNAVAILABLE") {
+        setError("root", {
+          message:
+            "This cover is unavailable. Upload it again or remove it before saving.",
+        });
+        return true;
+      }
+      if (code !== "COORDINATOR_UNAVAILABLE") return false;
       setUnavailable(true);
       return true;
     }
@@ -158,6 +169,11 @@ export function CreateEvent({
           JSON.stringify({
             ...input,
             coordinatorId: reassigned ? (coordinatorId ?? null) : undefined,
+            coverMediaId: coverChanged ? (coverMediaId ?? null) : undefined,
+            coverPosition:
+              framingChanged || coverChanged
+                ? (coverPosition ?? null)
+                : undefined,
             startsAt:
               input.startsAt === event.startsAt ? undefined : input.startsAt,
             endsAt:
@@ -173,7 +189,7 @@ export function CreateEvent({
             },
           }),
         );
-        if (await coordinatorError(result)) return;
+        if (await assignmentError(result)) return;
         if (result.status === 401) {
           leaving.current = true;
           return window.location.replace("/access-check");
@@ -199,7 +215,12 @@ export function CreateEvent({
         window.location.replace(returnTo);
         return;
       }
-      const body = JSON.stringify({ ...input, coordinatorId });
+      const body = JSON.stringify({
+        ...input,
+        coordinatorId,
+        coverMediaId,
+        coverPosition,
+      });
       if (!attempt.current || attempt.current.body !== body) {
         attempt.current = { body, key: crypto.randomUUID() };
       }
@@ -212,7 +233,7 @@ export function CreateEvent({
         },
         body,
       });
-      if (await coordinatorError(response)) return;
+      if (await assignmentError(response)) return;
       if (response.status === 401)
         return window.location.replace("/access-check");
       if (response.status === 412) {
@@ -308,6 +329,18 @@ export function CreateEvent({
         onSubmit={(event) => handleSubmit(submit)(event)}
       >
         <fieldset disabled={isSubmitting}>
+          <CoverField
+            value={coverMediaId}
+            change={(id) => {
+              setCover(id);
+              setCoverPosition(undefined);
+            }}
+            position={coverPosition}
+            setPosition={setCoverPosition}
+            busy={uploading}
+            uploading={setUploading}
+            disabled={isSubmitting}
+          />
           <section>
             <h2>Event Details</h2>
             <div>
@@ -498,6 +531,7 @@ export function CreateEvent({
             disabled={
               !hydrated ||
               isSubmitting ||
+              uploading ||
               unavailable ||
               (!!event && (!isDirty || conflict))
             }

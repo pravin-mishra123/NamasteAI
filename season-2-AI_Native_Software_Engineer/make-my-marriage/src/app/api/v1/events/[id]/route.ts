@@ -54,6 +54,12 @@ async function handle(
       return fail(405, "METHOD_NOT_ALLOWED", "Unsupported action.");
     const result = await changeEvent(wedding, id, tag, patch);
     switch (result.kind) {
+      case "cover":
+        return fail(
+          422,
+          "COVER_UNAVAILABLE",
+          "Upload the cover again or remove it.",
+        );
       case "unavailable":
         return fail(
           422,

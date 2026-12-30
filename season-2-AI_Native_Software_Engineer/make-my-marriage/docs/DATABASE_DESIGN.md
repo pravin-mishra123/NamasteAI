@@ -260,6 +260,7 @@ Ceremony schedule.
 | dressCode | string | O |
 | coverMediaId | ObjectId | O |
 | coordinatorId | ObjectId | O |
+| coverPosition | integer | O, 0–100 for fill, absent for full-image fit |
 | status | UPCOMING/COMPLETED/CANCELLED | D UPCOMING |
 | published | boolean | D false |
 | createdBy | Actor | R |
@@ -267,6 +268,13 @@ Ceremony schedule.
 **Indexes:** {weddingId:1,startsAt:1,_id:1}; {weddingId:1,status:1,startsAt:1}.
 
 **Rules:** End after start. Coordinator belongs to wedding. Cancellation excludes event from active RSVP counts. Archive/cancel linked events rather than destructive deletion; hard delete only when no references.
+
+**Temporary Phase 5 storage.** Until R2 migration, event coverMediaId refers
+to a private eventCovers document (_id, weddingId, bytes as WebP binary,
+optional expiresAt). A TTL index on expiresAt removes abandoned previews
+after 24 hours. Event writes claim staged previews by unsetting expiresAt
+in the event transaction. References cannot be reused across events.
+Replacement and deletion retire the previous cover in that transaction.
 
 **Example**
 ```json

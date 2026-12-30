@@ -8,6 +8,11 @@ import { beforeAll, afterAll, expect, test, vi } from "vitest";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { GET, POST } from "@/app/api/v1/events/route";
+import {
+  POST as upload,
+  GET as preview,
+} from "@/app/api/v1/events/covers/route";
+import sharp from "sharp";
 import { signup } from "@/server/modules/auth/signup";
 import { User } from "@/server/modules/auth/models";
 import { coordinatorDirectory } from "@/server/modules/organizers/team";
@@ -339,6 +344,87 @@ test("coordinator selection is wedding scoped, optional and revision protected",
   ).toBe(409);
 }, 30000);
 
+test("private covers follow event saves and publication is independent", async () => {
+  const owner = await organizer("cover@example.com");
+  const bytes = await sharp({
+    create: { width: 360, height: 360, channels: 3, background: "red" },
+  })
+    .png()
+    .toBuffer();
+  const send = (body: BodyInit) =>
+    upload(
+      new Request(url + "/covers", {
+        method: "POST",
+        headers: { origin, "Content-Type": "image/png" },
+        body,
+      }),
+    );
+  const stage = async () =>
+    (await (await send(new Uint8Array(bytes))).json()).data.id;
+  const read = (id: string) => preview(new Request(url + "/covers?id=" + id));
+  expect((await send("invalid")).status).toBe(422);
+  const coverMediaId = await stage();
+  const image = await read(coverMediaId);
+  expect(image.headers.get("content-type")).toBe("image/webp");
+  expect(await sharp(await image.arrayBuffer()).metadata()).toMatchObject({
+    format: "webp",
+    width: 360,
+    height: 360,
+  });
+  await organizer("foreign-cover@example.com");
+  expect((await read(coverMediaId)).status).toBe(404);
+  expect((await add({ coverMediaId })).status).toBe(422);
+  token = owner.token;
+  tag = weddingTag((await currentWedding((await findAccount(token))!))!);
+  const key = crypto.randomUUID();
+  const draft = { coverMediaId, coverPosition: 0 };
+  let { data } = await (await add(draft, origin, key)).json();
+  expect(data.coverMediaId).toBe(coverMediaId);
+  expect(data.coverPosition).toBe(0);
+  expect((await add(draft, origin, key)).status).toBe(201);
+  expect((await add({ coverMediaId })).status).toBe(422);
+  const save = async (change: object) => {
+    const response = await item(data.id, eventTag(data, 0), change);
+    expect(response.status).toBe(200);
+    data = (await response.json()).data;
+  };
+  const first = eventTag(data, 0);
+  expect((await item(data.id, first, { coverPosition: 101 })).status).toBe(400);
+  await save({ coverPosition: 100 });
+  expect((await (await item(data.id)).json()).data.coverPosition).toBe(100);
+  await save({ coverPosition: null });
+  expect(data).not.toHaveProperty("coverPosition");
+  await save({ coverPosition: 25 });
+  await save({ published: true });
+  expect(data.coverPosition).toBe(25);
+  expect(data.published).toBe(true);
+  const replacement = await stage();
+  expect(
+    (await item(data.id, first, { coverMediaId: replacement })).status,
+  ).toBe(412);
+  expect((await read(coverMediaId)).status).toBe(200);
+  await save({ coverMediaId: replacement });
+  expect(data).not.toHaveProperty("coverPosition");
+  expect((await read(coverMediaId)).status).toBe(404);
+  expect(data.published).toBe(true);
+  await save({ published: false });
+  expect(data.published).toBe(false);
+  await save({ coverMediaId: null });
+  expect((await read(replacement)).status).toBe(404);
+  const last = await stage();
+  await save({ coverMediaId: last });
+  await save({ published: true });
+  await save({ status: "CANCELLED" });
+  expect(data.published).toBe(false);
+  expect(
+    (await item(data.id, eventTag(data, 0), { published: true })).status,
+  ).toBe(409);
+  await save({ status: "UPCOMING" });
+  expect(data.published).toBe(false);
+  expect((await item(data.id, eventTag(data, 0), null)).status).toBe(204);
+  expect((await read(last)).status).toBe(404);
+}, 30000);
+
 test("event edits enforce ownership, time ordering and concurrent revisions", async () => {
   const first = await organizer("edit@example.com");
   const { data } = await (await add({ description: "Note" })).json();
@@ -350,7 +436,9 @@ test("event edits enforce ownership, time ordering and concurrent revisions", as
   expect((await item(data.id, match, { endsAt: input.startsAt })).status).toBe(
     422,
   );
-  expect((await item(data.id, match, { published: true })).status).toBe(400);
+  expect(
+    (await item(data.id, match, { published: true, name: "Mixed" })).status,
+  ).toBe(400);
   const edits = await Promise.all(
     ["One", "Two"].map((name) =>
       item(data.id, match, { name, location: { city: "Delhi" } }),

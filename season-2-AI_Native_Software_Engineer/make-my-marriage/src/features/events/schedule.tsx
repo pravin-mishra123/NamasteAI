@@ -21,6 +21,7 @@ import { ScheduleHeader } from "./schedule-header";
 import { eventPath } from "./calendar-links";
 import { eventUrl, statusLabels } from "./time";
 import { CoordinatorLabel, type Directory } from "./coordinator";
+import { Cover, Publication } from "./cover";
 type Props = Directory & {
   weddingDate: string;
   calendarDate?: string;
@@ -127,90 +128,102 @@ export function Schedule({
                 calendarDate,
               });
               return (
-                <article className={styles.card} key={event.id}>
-                  <div className={styles.date} aria-hidden="true">
-                    {month.format(start)}
-                    <b>{day.format(start)}</b>
-                  </div>
-                  <h2>
-                    <Link href={detailsUrl}>{event.name}</Link>
-                  </h2>
-                  <span className={styles.badge} data-status={event.status}>
-                    {event.status === "COMPLETED" && <CircleCheck size={14} />}
-                    {event.status === "CANCELLED" && <CircleX size={14} />}
-                    {statusLabels[event.status]}
-                  </span>
-                  <Link className={styles.view} href={detailsUrl}>
-                    View Details
-                  </Link>
-                  <div className={styles.options}>
-                    <EventActions
-                      backHref={backHref}
-                      event={event}
-                      revision={revision}
-                      timezone={timezone}
-                    />
-                  </div>
-                  <div className={styles.details}>
-                    <div className={styles.meta}>
-                      <span>
-                        <Clock />
+                <article className={styles.coverCard} key={event.id}>
+                  <Cover
+                    id={event.coverMediaId}
+                    position={event.coverPosition}
+                    className={styles.thumbnail}
+                  />
+                  <div className={styles.card}>
+                    <div className={styles.date} aria-hidden="true">
+                      {month.format(start)}
+                      <b>{day.format(start)}</b>
+                    </div>
+                    <h2>
+                      <Link href={detailsUrl}>{event.name}</Link>
+                    </h2>
+                    <div className={styles.states}>
+                      <span className={styles.badge} data-status={event.status}>
+                        {event.status === "COMPLETED" && (
+                          <CircleCheck size={14} />
+                        )}
+                        {event.status === "CANCELLED" && <CircleX size={14} />}
+                        {statusLabels[event.status]}
+                      </span>
+                      <Publication published={event.published} />
+                    </div>
+                    <Link className={styles.view} href={detailsUrl}>
+                      View Details
+                    </Link>
+                    <div className={styles.options}>
+                      <EventActions
+                        backHref={backHref}
+                        event={event}
+                        revision={revision}
+                        timezone={timezone}
+                      />
+                    </div>
+                    <div className={styles.details}>
+                      <div className={styles.meta}>
                         <span>
-                          <time dateTime={event.startsAt}>
-                            {date.format(start)} · {time.format(start)}
-                          </time>
-                          {end && (
-                            <time dateTime={event.endsAt}>
-                              {" "}
-                              –{" "}
-                              {date.format(end) !== date.format(start) &&
-                                date.format(end) + " · "}
-                              {time.format(end)}
+                          <Clock />
+                          <span>
+                            <time dateTime={event.startsAt}>
+                              {date.format(start)} · {time.format(start)}
                             </time>
-                          )}
+                            {end && (
+                              <time dateTime={event.endsAt}>
+                                {" "}
+                                –{" "}
+                                {date.format(end) !== date.format(start) &&
+                                  date.format(end) + " · "}
+                                {time.format(end)}
+                              </time>
+                            )}
+                          </span>
                         </span>
-                      </span>
-                      <span>
-                        <MapPin />
                         <span>
-                          {location.venueName}, {location.city}
-                          {location.addressLine1 &&
-                            " · " + location.addressLine1}
-                          {location.mapsUrl && (
-                            <>
-                              {" "}
-                              ·{" "}
-                              <a
-                                className="text-primary underline"
-                                href={location.mapsUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                View map
-                              </a>
-                            </>
-                          )}
+                          <MapPin />
+                          <span>
+                            {location.venueName}, {location.city}
+                            {location.addressLine1 &&
+                              " · " + location.addressLine1}
+                            {location.mapsUrl && (
+                              <>
+                                {" "}
+                                ·{" "}
+                                <a
+                                  className="text-primary underline"
+                                  href={location.mapsUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  View map
+                                </a>
+                              </>
+                            )}
+                          </span>
                         </span>
-                      </span>
-                      <span>
-                        <CoordinatorLabel
-                          id={event.coordinatorId}
-                          current={current}
-                          coordinators={coordinators}
-                        />
-                      </span>
-                      {event.dressCode && (
                         <span>
-                          <Shirt />
-                          Dress Code: {event.dressCode}
+                          <CoordinatorLabel
+                            id={event.coordinatorId}
+                            current={current}
+                            coordinators={coordinators}
+                          />
                         </span>
+                        {event.dressCode && (
+                          <span>
+                            <Shirt />
+                            Dress Code: {event.dressCode}
+                          </span>
+                        )}
+                      </div>
+                      {event.description && (
+                        <p className="mt-2 line-clamp-2 text-[13px]">
+                          {event.description}
+                        </p>
                       )}
                     </div>
-                    {event.description && (
-                      <p className="mt-2 line-clamp-2 text-[13px]">
-                        {event.description}
-                      </p>
-                    )}
                   </div>
                 </article>
               );

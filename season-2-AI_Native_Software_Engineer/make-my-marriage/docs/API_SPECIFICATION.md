@@ -203,6 +203,19 @@ revision and event status checks still apply. Event responses include the
 assigned ID only. Use the organizer roster for display names and roles.
 Assignment grants no permissions and Manager removal clears assignments.
 
+Phase 5 interim storage (until R2 is configured): authenticated organizers
+POST raw JPEG, PNG or WebP bytes (up to 10 MiB, 40 MP) to
+`/api/v1/events/covers`. Returns 201 with an id. GET the same path with
+`?id=...` for a private WebP preview. Unattached covers expire after 24 hours.
+Send coverMediaId on create or edit. Omit to keep, PATCH null to remove.
+The default 16:9 frame fits the entire photo. For fill mode, coverPosition
+is an integer percentage from 0 (top or left) to 100 (bottom or right).
+PATCH null to restore fit. Replacing a cover resets framing unless specified.
+Each upload can attach to one event in the same wedding. Invalid or expired
+references return 422 COVER_UNAVAILABLE. Separately PATCH published alone
+with If-Match. Only upcoming events can be published. Completed events may
+be unpublished. Publication determines website eligibility only.
+
 **GET /api/v1/events/{id}** — O · 200
 
 Get event. Input: none. Output: Event including revision. For PATCH and DELETE
@@ -923,8 +936,6 @@ The OpenAPI YAML is the authoritative machine-readable representation of structu
 | dressCode | string | O |
 | coverMediaId | string | O |
 | coordinatorId | string | O |
-| status | UPCOMING/COMPLETED/CANCELLED | O |
-| published | boolean | O |
 
 ### EventPatch
 
@@ -936,10 +947,10 @@ The OpenAPI YAML is the authoritative machine-readable representation of structu
 | location | Location | O |
 | description | string | O |
 | dressCode | string | O |
-| coverMediaId | string | O |
+| coverMediaId | string or null | O |
 | coordinatorId | string or null | O |
 | status | UPCOMING/CANCELLED (send alone) | O |
-| published | boolean | O |
+| published | boolean (send alone) | O |
 
 ### Event
 

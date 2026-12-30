@@ -8,6 +8,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { EventData, EventInput, EventQuery } from "@/lib/contracts/events";
 import { WeddingEvent, type EventRecord } from "./model";
 import { User } from "../auth/models";
+import { attachCover } from "./covers";
 
 export async function activeCoordinator(
   weddingId: string,
@@ -60,6 +61,8 @@ export function publicEvent(
   return {
     revision: record.__v,
     coordinatorId: record.coordinatorId?.toString(),
+    coverMediaId: record.coverMediaId?.toString(),
+    coverPosition: record.coverPosition ?? undefined,
     id: record._id.toString(),
     name,
     startsAt: startsAt.toISOString(),
@@ -196,6 +199,15 @@ export async function createEvent(
         { session, timestamps: false },
       );
       if (!claim.matchedCount) return "stale" as const;
+      if (
+        input.coverMediaId &&
+        !(await attachCover(
+          new mongoose.Types.ObjectId(weddingId),
+          input.coverMediaId,
+          session,
+        ))
+      )
+        return "cover" as const;
       const event = await new WeddingEvent({
         ...input,
         weddingId,

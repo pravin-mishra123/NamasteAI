@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Cover, Publication } from "./cover";
 import { Identity, type Directory } from "./coordinator";
 import { UserRound, UserRoundPlus, ArrowLeftRight } from "lucide-react";
 import {
@@ -56,6 +57,7 @@ export function Details({
           <div className="flex flex-wrap items-center gap-3">
             <h1>{name}</h1>
             {badge}
+            <Publication published={event.published} />
           </div>
           {description && (
             <p className="mt-1 line-clamp-1 text-muted-foreground">
@@ -63,7 +65,7 @@ export function Details({
             </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {status === "UPCOMING" && (
             <a
               className={styles.primary}
@@ -86,7 +88,7 @@ export function Details({
         <p className="mb-5 flex items-center gap-3 rounded-xl bg-red-50 p-4 text-destructive">
           <CircleX className="shrink-0" />
           {event.canReactivate
-            ? "This event is cancelled. Choose Reactivate event from the actions menu to return it to the schedule and edit it."
+            ? "This event is cancelled. Reactivate it from the actions menu before editing or publishing it."
             : "This event was cancelled and its scheduled time has passed."}
         </p>
       )}
@@ -97,6 +99,13 @@ export function Details({
         </p>
       )}
       <section className="relative overflow-hidden">
+        <Cover
+          id={event.coverMediaId}
+          position={event.coverPosition}
+          className={
+            "mb-5 w-full " + (event.coverMediaId ? "aspect-video" : "h-28")
+          }
+        />
         <svg
           aria-hidden="true"
           className="pointer-events-none absolute top-0 right-0 h-full w-72 text-primary opacity-10 select-none"

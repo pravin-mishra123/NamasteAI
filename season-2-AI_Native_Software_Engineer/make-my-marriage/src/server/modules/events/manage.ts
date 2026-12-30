@@ -4,6 +4,7 @@ import { eventTag, type EventPatch } from "@/lib/contracts/events";
 import type { WeddingData } from "@/lib/contracts/wedding";
 import { Wedding } from "../wedding/models";
 import { WeddingEvent } from "./model";
+import { attachCover, discardCover } from "./covers";
 import {
   clock,
   activeCoordinator,
@@ -81,7 +82,15 @@ export async function changeEvent(
     if (patch) {
       const state = eventState(current, clock(wedding.timezone));
       const restoring = "status" in patch && patch.status === "UPCOMING";
-      if (restoring ? !state.canReactivate : state.status !== "UPCOMING")
+      const hiding =
+        "published" in patch &&
+        !patch.published &&
+        state.status === "COMPLETED";
+      if (
+        restoring
+          ? !state.canReactivate
+          : !hiding && state.status !== "UPCOMING"
+      )
         return { kind: "locked" } as const;
     }
     const claim = await Wedding.updateOne(
@@ -96,6 +105,8 @@ export async function changeEvent(
       if (links.length) return { kind: "linked", links } as const;
       const result = await WeddingEvent.deleteOne(filter, { session });
       if (!result.deletedCount) return { kind: "stale" } as const;
+      if (current.coverMediaId)
+        await discardCover(weddingId, current.coverMediaId, session);
       if (current.idempotencyKey)
         await retiredKeys().insertOne(
           { _id: retiredKey(wedding.id, current.idempotencyKey), weddingId },
@@ -103,9 +114,11 @@ export async function changeEvent(
         );
       return { kind: "deleted" } as const;
     }
-    const set: Record<string, string | boolean> = {},
+    const set: Record<string, string | boolean | number> = {},
       unset: Record<string, 1> = {};
-    if ("status" in patch) {
+    if ("published" in patch) {
+      set.published = patch.published;
+    } else if ("status" in patch) {
       set.status = patch.status;
       set.published = false;
     } else {
@@ -119,8 +132,27 @@ export async function changeEvent(
             ? new Date(patch.endsAt)
             : null;
       if (end && end <= start) return { kind: "invalid" } as const;
+      const cover =
+        patch.coverMediaId === undefined
+          ? current.coverMediaId
+          : patch.coverMediaId;
+      if (!cover && patch.coverPosition != null)
+        return { kind: "cover" } as const;
+      if (
+        patch.coverMediaId !== undefined &&
+        patch.coverMediaId !== current.coverMediaId?.toString()
+      ) {
+        if (patch.coverPosition === undefined) unset.coverPosition = 1;
+        if (
+          patch.coverMediaId &&
+          !(await attachCover(weddingId, patch.coverMediaId, session))
+        )
+          return { kind: "cover" } as const;
+        if (current.coverMediaId)
+          await discardCover(weddingId, current.coverMediaId, session);
+      }
       const { location, ...values } = patch;
-      function assign(key: string, value: string | null | undefined) {
+      function assign(key: string, value: string | number | null | undefined) {
         if (value == null) unset[key] = 1;
         else set[key] = value;
       }

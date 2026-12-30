@@ -30,7 +30,7 @@
   background: #562135;
 }
 .empty,
-.card,
+.coverCard,
 .form {
   background: white;
   border-radius: 14px;
@@ -64,9 +64,42 @@
 .summary strong {
   font-weight: 600;
 }
+.coverCard {
+  display: flex;
+  align-items: center;
+  padding: 16px;
+  gap: 18px;
+}
+.thumbnail {
+  width: clamp(120px, 12vw, 192px);
+  aspect-ratio: 16/9;
+  flex-shrink: 0;
+}
+.states {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.coverCard .card {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  width: 100%;
+}
+@media (max-width: 850px) {
+  .coverCard {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .thumbnail {
+    width: 100%;
+    aspect-ratio: 16/9;
+  }
+}
 .card {
   display: grid;
-  grid-template-columns: 64px minmax(0, auto) 1fr auto auto;
+  grid-template-columns: 64px minmax(0, auto) minmax(112px, 1fr) auto auto;
   column-gap: 18px;
   row-gap: 6px;
   padding: 20px;
@@ -274,9 +307,9 @@
 .form small[role="alert"] {
   color: var(--destructive);
 }
-@media (max-width: 850px) {
+@media (max-width: 1150px) {
   .card {
-    grid-template-columns: 56px minmax(0, 1fr) auto auto;
+    grid-template-columns: 56px minmax(0, 1fr) minmax(110px, auto) auto;
   }
   .card .date {
     width: 56px;
@@ -326,7 +359,7 @@
   }
   .card {
     padding: 16px;
-    grid-template-columns: 48px minmax(0, 1fr) auto 32px;
+    grid-template-columns: 48px minmax(0, 1fr) 112px 32px;
     gap: 10px;
   }
   .card h2 {
@@ -378,7 +411,7 @@
   .card h2 {
     grid-column: 2/4;
   }
-  .card .badge {
+  .card .states {
     grid-row: 2;
     grid-column: 2/4;
   }

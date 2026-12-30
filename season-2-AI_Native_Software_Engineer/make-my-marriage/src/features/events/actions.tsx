@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { eventTag, type EventData } from "@/lib/contracts/events";
 import { Modal } from "./modal";
+import { Globe, EyeOff } from "lucide-react";
+import { Cover } from "./cover";
 import { eventPath } from "./calendar-links";
 import { eventTimes } from "./time";
 import { notifyEvent } from "./success";
@@ -26,6 +28,18 @@ const names: Record<string, string> = {
   liveStreams: "Live streams",
 };
 const dialogs = {
+  publish: {
+    title: "Publish this event?",
+    description:
+      "This event will be eligible to appear on your wedding website once the website is published.",
+    confirm: "Publish Event",
+  },
+  unpublish: {
+    title: "Unpublish this event?",
+    description:
+      "This event will no longer appear on your wedding website. Your event details, coordinator and existing invitations will remain unchanged.",
+    confirm: "Unpublish Event",
+  },
   cancel: {
     title: "Cancel this event?",
     description:
@@ -69,6 +83,11 @@ export function EventActions({
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
   const upcoming = event.status === "UPCOMING";
+  const publication = action === "publish" || action === "unpublish";
+  const visibility = event.published ? "unpublish" : "publish";
+  const canPublish =
+    upcoming || (event.status === "COMPLETED" && event.published);
+  const VisibilityIcon = event.published ? EyeOff : Globe;
   const restoring = action === "reactivate";
   const deleting = action === "delete",
     blocked = action === "blocked";
@@ -95,7 +114,11 @@ export function EventActions({
         },
         body: deleting
           ? undefined
-          : JSON.stringify({ status: restoring ? "UPCOMING" : "CANCELLED" }),
+          : JSON.stringify(
+              publication
+                ? { published: action === "publish" }
+                : { status: restoring ? "UPCOMING" : "CANCELLED" },
+            ),
       });
       if (response.status === 401)
         return window.location.replace("/access-check");
@@ -113,12 +136,22 @@ export function EventActions({
             response.status === 412 ||
             response.status === 404
             ? "The event or wedding changed. Reload the page before continuing."
-            : "Couldn’t complete this action. Please try again.",
+            : publication
+              ? "We couldn’t update the publication status. Please try again."
+              : "Couldn’t complete this action. Please try again.",
         );
         return;
       }
       notifyEvent(
-        deleting ? "deleted" : restoring ? "reactivated" : "cancelled",
+        publication
+          ? action === "publish"
+            ? "published"
+            : "unpublished"
+          : deleting
+            ? "deleted"
+            : restoring
+              ? "reactivated"
+              : "cancelled",
       );
       window.location.replace(
         details
@@ -137,6 +170,15 @@ export function EventActions({
   }
   return (
     <>
+      {details && canPublish && (
+        <button
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border bg-white px-4 text-sm font-medium text-primary"
+          onClick={() => setAction(visibility)}
+        >
+          <VisibilityIcon size={16} />
+          {dialogs[visibility].confirm}
+        </button>
+      )}
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
           ref={trigger}
@@ -161,6 +203,12 @@ export function EventActions({
                   <Pencil />
                   Edit event
                 </a>
+              </DropdownMenu.Item>
+            )}
+            {!details && canPublish && (
+              <DropdownMenu.Item onSelect={() => setAction(visibility)}>
+                <VisibilityIcon />
+                {dialogs[visibility].confirm}
               </DropdownMenu.Item>
             )}
             {event.canReactivate && (
@@ -196,7 +244,9 @@ export function EventActions({
           close={close}
           busy={busy}
           icon={
-            blocked ? (
+            publication ? (
+              <VisibilityIcon />
+            ) : blocked ? (
               <TriangleAlert />
             ) : deleting ? (
               <Trash2 className="text-destructive" />
@@ -207,9 +257,21 @@ export function EventActions({
             )
           }
           title={dialogs[action].title}
-          description={dialogs[action].description}
+          description={
+            action === "cancel" && event.published
+              ? dialogs.cancel.description +
+                " Cancelling this event will also unpublish it from your wedding website. If you reactivate it later, you will need to publish it again."
+              : dialogs[action].description
+          }
         >
           <div className={styles.recap}>
+            {publication && (
+              <Cover
+                id={event.coverMediaId}
+                position={event.coverPosition}
+                className="mx-auto mb-3 aspect-video w-44 max-w-full"
+              />
+            )}
             <strong>{event.name}</strong>
             {blocked ? (
               links.map((link) => (
@@ -235,6 +297,11 @@ export function EventActions({
               </>
             )}
           </div>
+          {action === "publish" && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Publishing an event does not send invitations or notify guests.
+            </p>
+          )}
           {deleting && (
             <p className="flex items-center gap-2 font-medium text-destructive">
               <TriangleAlert size={17} />
@@ -254,7 +321,15 @@ export function EventActions({
           )}
           <div className={styles.buttons}>
             <button data-safe disabled={busy} onClick={close}>
-              {blocked ? "Close" : restoring ? "Keep Cancelled" : "Keep Event"}
+              {publication
+                ? action === "publish"
+                  ? "Cancel"
+                  : "Keep Published"
+                : blocked
+                  ? "Close"
+                  : restoring
+                    ? "Keep Cancelled"
+                    : "Keep Event"}
             </button>
             {(!blocked || upcoming) && (
               <button

@@ -7,6 +7,14 @@ import { useRouter } from "next/navigation";
 const changeKey = "mmm:session-change";
 export const sessionEnded = "mmm:session-ended";
 
+export function redirectAfterSessionEnd(
+  destination:
+    "/access-check" | "/access-revoked" | "/session-expired" | "/login",
+) {
+  window.dispatchEvent(new Event(sessionEnded));
+  window.location.replace(destination);
+}
+
 export function finishAuthChange(
   destination: "/login" | "/onboarding" | "/dashboard",
 ) {
@@ -57,8 +65,7 @@ export function useSessionSync(
           if (!accountId || signal.aborted) return;
           const { error } = await response.json();
           if (signal.aborted) return;
-          window.dispatchEvent(new Event(sessionEnded));
-          window.location.replace(
+          redirectAfterSessionEnd(
             error.code === "ACCESS_REVOKED"
               ? "/access-revoked"
               : error.code === "SESSION_EXPIRED" ||

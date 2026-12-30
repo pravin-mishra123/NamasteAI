@@ -59,6 +59,12 @@ async function handle(request: Request) {
         "A valid Idempotency-Key is required.",
       );
     const result = await createEvent(user, wedding, parsed.data, key, tag);
+    if (result === "cover")
+      return fail(
+        422,
+        "COVER_UNAVAILABLE",
+        "Upload the cover again or remove it.",
+      );
     if (result === "unavailable")
       return fail(
         422,
