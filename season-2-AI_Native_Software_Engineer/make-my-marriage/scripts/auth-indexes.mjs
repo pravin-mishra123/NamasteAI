@@ -4,6 +4,7 @@ import {
   InviteMail,
 } from "../src/server/modules/organizers/models.ts";
 import { WeddingEvent } from "../src/server/modules/events/model.ts";
+import { Task } from "../src/server/modules/tasks/model.ts";
 import {
   Wedding,
   Website,
@@ -28,6 +29,7 @@ try {
     Website,
     Category,
     WeddingEvent,
+    Task,
     Invitation,
     InviteMail,
   ]) {

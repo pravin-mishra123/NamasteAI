@@ -19,6 +19,12 @@ remains pending. Publication controls eligibility for the future wedding
 website. **Cloudflare R2 migration is required before production.** See
 [the migration checklist](#cloudflare-r2-migration-required-before-production).
 
+Tasks & Checklist Phase 1 is implemented. Code review and manual QA
+fixes cover production indexes, account switching, responsive card
+layouts and returning to the original checklist page.
+Organizers can [browse tasks](http://localhost:3000/tasks) and
+[create a task](http://localhost:3000/tasks/new).
+
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
 Signed-in visitors can continue setup or go directly to their dashboard.
 Organizers can [log in](http://localhost:3000/login), complete
@@ -463,3 +469,30 @@ Adding credentials alone will not switch the storage provider.
    isolation, replacement and deletion. Account for writes during migration.
    Keep MongoDB as a rollback option until R2 reads and writes are verified.
    Then retire the temporary collection.
+
+## 2026-12-30 — Tasks & Checklist Phase 1
+
+- Reviewed 16 Stitch screens and the checklist illustration. Adapted the
+  mobile list and tablet form from the available layouts.
+- Added the empty checklist, newest-first list, pagination and creation
+  form. Tasks start in To Do with Medium priority by default. Organizers
+  can add a description, category, deadline, organizer and upcoming event.
+  Existing weddings get missing default task categories when opening setup
+  for a new task.
+- The server validates wedding membership and linked records. Retries
+  reuse the submission key. Overdue labels follow the wedding time zone.
+- Task creation checks the original account and wedding before accepting
+  a submission. The deployment script registers all five task indexes,
+  including the unique retry index. Verified on a disposable database.
+  Run `npm run db:indexes` against the deployment database before rollout.
+- Cancel and Back to Tasks preserve the originating checklist page.
+  Checked assigned and unassigned cards with the task stylesheet in isolated
+  Chrome frames at 412 × 924 and 768 × 1024. Desktop widths apply only
+  above a 925px container width.
+- Formatting, lint, type checking, 41 unit tests, 34 integration tests
+  and the production build passed. Tests covered retries, wedding isolation,
+  deadlines and event links. Both pages redirected signed-out visitors to
+  login and the API returned 401. Full in-app retesting of the card layout
+  and page navigation after the QA fixes remains unconfirmed.
+- Editing, completion, deletion, filters, custom categories, board view
+  and starter checklists remain outside Phase 1.

@@ -56,8 +56,19 @@ export async function editWedding(
   return result ? publicWedding(result) : null;
 }
 
-const defaults = {
-  TASK: ["Planning", "Invitations", "Ceremonies"],
+export const defaults = {
+  TASK: [
+    "Planning",
+    "Invitations",
+    "Ceremonies",
+    "Venue",
+    "Catering",
+    "Decorations",
+    "Photography",
+    "Entertainment",
+    "Shopping",
+    "Other",
+  ],
   EXPENSE: ["Venue", "Catering", "Decor", "Photography", "Other"],
   VENDOR: ["Venue", "Catering", "Decor", "Photography", "Other"],
 };

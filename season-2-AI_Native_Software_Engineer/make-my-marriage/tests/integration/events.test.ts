@@ -6,8 +6,17 @@ import {
 import { eventTag } from "@/lib/contracts/events";
 import { beforeAll, afterAll, expect, test, vi } from "vitest";
 import mongoose from "mongoose";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { GET, POST } from "@/app/api/v1/events/route";
+import { GET as tasks, POST as createTask } from "@/app/api/v1/tasks/route";
+import {
+  taskCategories,
+  deadline,
+  isOverdue,
+} from "@/server/modules/tasks/service";
+import { Task } from "@/server/modules/tasks/model";
 import {
   POST as upload,
   GET as preview,
@@ -424,6 +433,148 @@ test("private covers follow event saves and publication is independent", async (
   expect((await item(data.id, eventTag(data, 0), null)).status).toBe(204);
   expect((await read(last)).status).toBe(404);
 }, 30000);
+
+test("the deployment CLI creates every task index with auto-indexing disabled", async () => {
+  const name = "test_index_deployment";
+  await promisify(execFile)(
+    process.execPath,
+    ["--conditions=react-server", "scripts/auth-indexes.mjs"],
+    {
+      env: { ...process.env, MONGODB_URI: db.getUri(), DB_NAME: name },
+    },
+  );
+  const client = await mongoose.mongo.MongoClient.connect(db.getUri());
+  try {
+    const indexes = await client.db(name).collection("tasks").indexes();
+    for (const [key] of Task.schema.indexes())
+      expect(
+        indexes.some(
+          (index) => JSON.stringify(index.key) === JSON.stringify(key),
+        ),
+      ).toBe(true);
+    expect(indexes).toContainEqual(
+      expect.objectContaining({
+        key: { weddingId: 1, "createdBy.userId": 1, idempotencyKey: 1 },
+        unique: true,
+      }),
+    );
+  } finally {
+    await client.close();
+  }
+}, 30000);
+
+test("task creation validates wedding links, retries, deadlines and pagination", async () => {
+  const taskUrl = origin + "/api/v1/tasks";
+  const foreign = await organizer("foreign-task@example.com");
+  const outside = (await findAccount(foreign.token))!;
+  const foreignEvent = (await (await add()).json()).data;
+  const owner = await organizer("owner-task@example.com");
+  const user = (await findAccount(owner.token))!;
+  const expected = {
+    "X-Expected-Account-Id": user.id,
+    "X-Expected-Wedding-Id": owner.id,
+  };
+  const post = (
+    body: object,
+    key: string = crypto.randomUUID(),
+    site = origin,
+    scope: Record<string, string> = expected,
+  ) =>
+    createTask(
+      new Request(taskUrl, {
+        method: "POST",
+        headers: {
+          origin: site,
+          ...scope,
+          "content-type": "application/json",
+          "Idempotency-Key": key,
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+  const get = (q = "") => tasks(new Request(taskUrl + q));
+  token = undefined;
+  expect((await get()).status).toBe(401);
+  token = owner.token;
+  const event = (await (await add()).json()).data;
+  const category = (await taskCategories(owner.id))[0];
+  const title = "Book photographer";
+  for (const [header, value] of Object.entries(expected)) {
+    expect(
+      (await post({ title }, "missing", origin, { [header]: value })).status,
+    ).toBe(428);
+  }
+  for (const scope of [
+    { ...expected, "X-Expected-Account-Id": outside.id },
+    { ...expected, "X-Expected-Wedding-Id": foreign.id },
+  ]) {
+    expect((await post({ title }, "stale", origin, scope)).status).toBe(412);
+  }
+  expect((await post({ title: "  " })).status).toBe(400);
+  expect((await post({ title, status: "COMPLETED" })).status).toBe(400);
+  expect((await post({ title }, "k", "https://other.example")).status).toBe(
+    403,
+  );
+  for (const fields of [
+    { assigneeId: outside.id },
+    { eventId: foreignEvent.id },
+    { categoryId: (await taskCategories(foreign.id))[0].id },
+  ]) {
+    const r = await post({ title, ...fields });
+    expect(r.status).toBe(422);
+    expect((await r.json()).error.details[0].field).toBe(
+      Object.keys(fields)[0],
+    );
+  }
+  const payload = {
+    title,
+    assigneeId: user.id,
+    categoryId: category.id,
+    eventId: event.id,
+    dueDate: "2020-01-01",
+  };
+  const pair = await Promise.all([
+    post(payload, "same"),
+    post(payload, "same"),
+  ]);
+  expect(pair.map((r) => r.status)).toEqual([201, 201]);
+  expect(await Task.countDocuments({ weddingId: owner.id })).toBe(1);
+  expect((await post({ title }, "same")).status).toBe(409);
+  const row = (await (await get()).json()).data[0];
+  expect(row).toMatchObject({
+    title,
+    status: "TODO",
+    priority: "MEDIUM",
+    overdue: true,
+    dueAt: "2020-01-01T18:29:59.999Z",
+    assignee: user.name,
+    event: event.name,
+    category: category.name,
+  });
+  expect(row).not.toHaveProperty("requestHash");
+  expect((await item(event.id, eventTag(event, 0), null)).status).toBe(409);
+  expect(
+    (await item(event.id, eventTag(event, 0), { status: "CANCELLED" })).status,
+  ).toBe(200);
+  expect((await post(payload)).status).toBe(422);
+  expect((await post({ title: "Other", priority: "HIGH" })).status).toBe(201);
+  expect((await (await get("?limit=1")).json()).data[0]).toMatchObject({
+    title: "Other",
+    overdue: false,
+    priority: "HIGH",
+  });
+  expect((await (await get("?limit=1&page=2")).json()).data[0].id).toBe(row.id);
+  token = foreign.token;
+  expect((await post({ title })).status).toBe(412);
+  expect((await (await get()).json()).data).toHaveLength(0);
+}, 30000);
+
+test("deadlines respect daylight saving and completed tasks never become overdue", () => {
+  const end = deadline("2028-03-12", "America/New_York");
+  expect(end.toISOString()).toBe("2028-03-13T03:59:59.999Z");
+  expect(isOverdue("COMPLETED", end, end.getTime() + 1)).toBe(false);
+  expect(isOverdue("TODO", undefined, end.getTime() + 1)).toBe(false);
+});
 
 test("event edits enforce ownership, time ordering and concurrent revisions", async () => {
   const first = await organizer("edit@example.com");

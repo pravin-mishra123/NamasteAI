@@ -22,18 +22,22 @@ const unavailable =
   "This organizer is no longer available. Select another organizer or leave the event unassigned.";
 
 export function CoordinatorPicker({
+  task = false,
   current,
   value,
   onChange,
   invalid,
   onUnavailable,
 }: {
+  task?: boolean;
   current: string;
   value?: string;
   onChange: (id?: string) => void;
   invalid: boolean;
   onUnavailable: (missing: boolean) => void;
 }) {
+  const field = task ? "assigneeId" : "coordinator";
+  const heading = task ? "Select Assignee" : "Select Event Coordinator";
   const [open, setOpen] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [query, setQuery] = useState("");
@@ -54,14 +58,14 @@ export function CoordinatorPicker({
     return () => media.removeEventListener("change", resize);
   }, []);
   useEffect(() => {
-    if (window.location.hash !== "#coordinator") return;
+    if (task || window.location.hash !== "#coordinator") return;
     // Wait for the responsive trigger to mount before opening its portal.
     const frame = requestAnimationFrame(() => {
       trigger.current?.scrollIntoView({ block: "center" });
       setOpen(true);
     });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [task]);
   useEffect(() => {
     if (invalid) {
       trigger.current?.focus();
@@ -120,8 +124,8 @@ export function CoordinatorPicker({
     <button
       ref={trigger}
       type="button"
-      id="coordinator"
-      aria-describedby="coordinator-hint"
+      id={field}
+      aria-describedby={field + "-hint"}
       aria-invalid={missing}
       className="mt-1.5 flex min-h-11 w-full scroll-mt-28 cursor-pointer items-center gap-2.5 rounded-[9px] border border-[#d9cece] bg-white px-3 py-1 text-left font-normal aria-invalid:border-destructive"
     >
@@ -136,7 +140,7 @@ export function CoordinatorPicker({
               ? "Organizer unavailable"
               : failed
                 ? "Current assignment unchanged"
-                : "Loading coordinator…"}
+                : "Loading organizer…"}
         </>
       )}
       <ChevronDown size={18} className="ml-auto shrink-0 text-primary" />
@@ -237,8 +241,8 @@ export function CoordinatorPicker({
   );
   return (
     <div className={styles.field}>
-      <label htmlFor="coordinator">
-        Event Coordinator{" "}
+      <label htmlFor={field}>
+        {task ? "Assign To" : "Event Coordinator"}{" "}
         <span className="font-normal text-muted-foreground">(optional)</span>
       </label>
       {mobile ? (
@@ -252,7 +256,7 @@ export function CoordinatorPicker({
             >
               <div className="flex shrink-0 items-center justify-between px-5 pt-3">
                 <Dialog.Title className="text-lg font-semibold">
-                  Select Event Coordinator
+                  {heading}
                 </Dialog.Title>
                 <Dialog.Close className="p-3" aria-label="Close">
                   <X size={18} />
@@ -267,7 +271,7 @@ export function CoordinatorPicker({
           <Popover.Trigger asChild>{button}</Popover.Trigger>
           <Popover.Portal>
             <Popover.Content
-              aria-label="Select Event Coordinator"
+              aria-label={heading}
               align="start"
               sideOffset={5}
               collisionPadding={12}
@@ -278,10 +282,14 @@ export function CoordinatorPicker({
           </Popover.Portal>
         </Popover.Root>
       )}
-      <small id="coordinator-hint" role={missing ? "alert" : undefined}>
+      <small id={field + "-hint"} role={missing ? "alert" : undefined}>
         {missing
-          ? unavailable
-          : "Choose an organizer to coordinate this event."}
+          ? task
+            ? "This organizer is no longer available. Select another organizer or leave the task unassigned."
+            : unavailable
+          : task
+            ? "Choose an organizer responsible for this task."
+            : "Choose an organizer to coordinate this event."}
       </small>
       {failed && (
         <small role="alert">

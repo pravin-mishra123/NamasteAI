@@ -312,8 +312,16 @@ Checklist and assignments.
 | status | TODO/IN_PROGRESS/COMPLETED | D TODO |
 | completedAt | Date | O |
 | createdBy | Actor | R |
+| idempotencyKey | string | Required for manual creation, scoped to the wedding and creator |
+| requestHash | string | Fingerprint of validated input for retry comparisons |
 
 **Indexes:** {weddingId:1,status:1,dueAt:1}; {weddingId:1,assigneeId:1,status:1,dueAt:1}; {weddingId:1,eventId:1}.
+
+Newest-first pagination uses {weddingId:1,createdAt:-1,_id:-1}. A partial unique
+index on {weddingId:1,"createdBy.userId":1,idempotencyKey:1} covers string keys.
+Creation increments the wedding's internal taskSequence in the same transaction
+to serialize validation with organizer removal and event changes. Date-only
+deadlines use the end of the selected day in the wedding time zone.
 
 **Rules:** CompletedAt set only when completed; overdue derived from dueAt and status. Unassign removed organizers. Starter checklist inserts ordinary tasks.
 

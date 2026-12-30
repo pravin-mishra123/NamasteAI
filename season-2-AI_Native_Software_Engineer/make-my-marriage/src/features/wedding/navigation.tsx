@@ -48,12 +48,14 @@ export function Navigation({
   name,
   summary,
   events = false,
+  tasks = false,
   organizers = false,
 }: {
   user: PublicUser;
   name: string;
   summary: string;
   events?: boolean;
+  tasks?: boolean;
   organizers?: boolean;
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
@@ -86,22 +88,30 @@ export function Navigation({
       </div>
       <nav aria-label="Organizer" className="flex-1 space-y-1 px-3 py-4">
         {links.map(([Icon, label], i) =>
-          i < 2 || label === "Organizers" ? (
+          i < 3 || label === "Organizers" ? (
             <a
               key={label}
               href={
-                label === "Organizers"
-                  ? "/organizers"
-                  : i === 0
-                    ? events || organizers
-                      ? "/dashboard"
-                      : "#overview"
-                    : "/events"
+                i === 2
+                  ? "/tasks"
+                  : label === "Organizers"
+                    ? "/organizers"
+                    : i === 0
+                      ? events || organizers || tasks
+                        ? "/dashboard"
+                        : "#overview"
+                      : "/events"
               }
               onClick={() => drawer.current?.close()}
               aria-current={
                 label ===
-                (organizers ? "Organizers" : events ? "Events" : "Overview")
+                (tasks
+                  ? "Tasks & Checklist"
+                  : organizers
+                    ? "Organizers"
+                    : events
+                      ? "Events"
+                      : "Overview")
                   ? "page"
                   : undefined
               }

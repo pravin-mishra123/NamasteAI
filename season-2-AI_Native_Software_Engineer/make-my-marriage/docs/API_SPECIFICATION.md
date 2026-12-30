@@ -240,6 +240,20 @@ counts otherwise. Input: none. Output: no body.
 
 ### 06 Tasks
 
+Phase 1 lists newest first (page starts at 1, limit defaults to 10, maximum
+100). POST requires an Idempotency-Key scoped to the wedding and creator.
+Send X-Expected-Account-Id and X-Expected-Wedding-Id from the original form.
+Missing preconditions return 428. A mismatch with the authenticated account
+or wedding returns 412 before creation or replay. Only the authenticated
+session determines access and wedding scope.
+Reuse with a different payload returns 409. New tasks start in TODO and
+default to MEDIUM. The form submits a date-only dueDate (YYYY-MM-DD);
+the server stores dueAt at the end of that day in the wedding time zone.
+API clients may instead send dueAt as a UTC instant. Referenced categories
+must be active TASK categories, assignees active organizers and linked
+events upcoming, all in the same wedding. Unavailable selections return
+422 with the affected field. No automatic starter tasks are inserted.
+
 **GET /api/v1/tasks** — O · 200
 
 List task records. Input: none. Output: array of Task. Pagination: page.
@@ -980,9 +994,10 @@ The OpenAPI YAML is the authoritative machine-readable representation of structu
 | categoryId | string | O |
 | eventId | string | O |
 | assigneeId | string | O |
-| dueAt | date-time | O |
+| dueDate | YYYY-MM-DD, wedding-local date | O |
+| dueAt | UTC date-time, mutually exclusive with dueDate | O |
 | priority | LOW/MEDIUM/HIGH | O |
-| status | TODO/IN_PROGRESS/COMPLETED | O |
+| status | TODO only in Phase 1 | O |
 
 ### TaskPatch
 
