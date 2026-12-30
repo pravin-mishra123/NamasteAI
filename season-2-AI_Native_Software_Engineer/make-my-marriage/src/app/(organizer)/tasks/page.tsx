@@ -20,7 +20,12 @@ export default async function Tasks({
     redirect("/tasks");
   return (
     <EventFrame tasks user={user} wedding={wedding}>
-      <TaskList {...tasks} current={user.id} timezone={wedding.timezone} />
+      <TaskList
+        weddingId={wedding.id}
+        {...tasks}
+        current={user.id}
+        timezone={wedding.timezone}
+      />
     </EventFrame>
   );
 }

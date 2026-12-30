@@ -55,13 +55,15 @@ export async function removeManager(
       { session },
     );
     // Optional links from the database contract. Preserve authorship and content.
-    await mongoose.connection
-      .collection("tasks")
-      .updateMany(
-        { weddingId, assigneeId: target._id },
-        { $unset: { assigneeId: 1 } },
-        { session },
-      );
+    await mongoose.connection.collection("tasks").updateMany(
+      { weddingId, assigneeId: target._id },
+      {
+        $unset: { assigneeId: 1 },
+        $inc: { revision: 1 },
+        $currentDate: { updatedAt: true },
+      },
+      { session },
+    );
     await mongoose.connection
       .collection("events")
       .updateMany(

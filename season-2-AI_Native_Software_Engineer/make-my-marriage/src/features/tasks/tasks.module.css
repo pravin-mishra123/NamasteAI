@@ -25,6 +25,12 @@
   padding-block: 16px;
 }
 @container (width > 925px) {
+  .table tr > :last-child {
+    width: 76px;
+  }
+  .table tr > :nth-child(7) {
+    width: 113px;
+  }
   .table tr > :first-child {
     width: 23%;
     padding-left: 19px;
@@ -106,6 +112,7 @@
     overflow: hidden;
   }
   .table tbody tr {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px 24px;
@@ -117,7 +124,8 @@
     padding: 0;
     border: none;
   }
-  .table tbody th {
+  .table tbody tr > th[scope="row"] {
+    padding-right: 48px;
     grid-column: 1/-1;
   }
   .table td {
@@ -126,6 +134,14 @@
     justify-content: space-between;
     gap: 10px;
     text-align: right;
+  }
+  .table .actions {
+    position: absolute;
+    top: 9px;
+    right: 10px;
+  }
+  .table .actions:before {
+    display: none;
   }
   .table td:before {
     content: attr(data-label);

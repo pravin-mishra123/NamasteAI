@@ -14,6 +14,8 @@ const schema = new Schema(
     assigneeId: id,
     dueAt: Date,
     completedAt: Date,
+    revision: { type: Number, default: 0 },
+    deletedAt: Date,
     priority: {
       type: String,
       enum: priorities,

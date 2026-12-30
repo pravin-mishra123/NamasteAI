@@ -96,6 +96,7 @@
   padding: 28px;
   max-height: 93dvh;
   overflow: auto;
+  overflow-wrap: anywhere;
   overscroll-behavior: contain;
 }
 .modal h2 {

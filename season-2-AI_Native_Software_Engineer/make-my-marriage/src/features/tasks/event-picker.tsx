@@ -9,12 +9,14 @@ import ui from "../events/events.module.css";
 type Choice = { id: string; name: string; startsAt: string };
 export function EventPicker({
   timezone,
+  original,
   value,
   change,
   invalid,
   onMissing,
 }: {
   timezone: string;
+  original?: { id: string; name: string };
   value: string;
   change: (id: string) => void;
   invalid: boolean;
@@ -67,7 +69,9 @@ export function EventPicker({
     });
     return () => controller.abort();
   }, [attempt, invalid]);
-  const selected = items?.find((item) => item.id === value);
+  const selected =
+    items?.find((item) => item.id === value) ??
+    (original?.id === value ? original : undefined);
   useEffect(() => {
     if (items && value && !selected) onMissing(true);
   }, [items, value, selected, onMissing]);

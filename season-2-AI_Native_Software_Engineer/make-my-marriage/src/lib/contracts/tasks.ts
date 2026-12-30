@@ -28,6 +28,30 @@ export const taskCreate = z
   })
   .refine((v) => !(v.dueAt && v.dueDate));
 export type TaskInput = z.output<typeof taskCreate>;
+export const taskPatch = z
+  .strictObject({
+    title: taskCreate.shape.title.optional(),
+    description: taskCreate.shape.description.nullable(),
+    categoryId: id.nullable(),
+    eventId: id.nullable(),
+    assigneeId: id.nullable(),
+    dueDate: taskCreate.shape.dueDate.nullable(),
+    dueAt: taskCreate.shape.dueAt.nullable(),
+    priority: z.enum(priorities).optional(),
+    status: z.enum(["TODO", "IN_PROGRESS", "COMPLETED"]).optional(),
+  })
+  .refine(
+    (v) =>
+      Object.keys(v).length > 0 &&
+      (v.dueAt === undefined || v.dueDate === undefined),
+  );
+export type TaskPatch = z.output<typeof taskPatch>;
+export function taskTag(id: string, revision: number) {
+  return '"task-' + id + "-" + revision + '"';
+}
+export function taskPath(path: string, page: number) {
+  return page > 1 ? path + "?page=" + page : path;
+}
 export const taskQuery = z.strictObject({
   page: z.coerce.number().int().min(1).max(100000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),

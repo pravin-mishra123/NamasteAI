@@ -19,7 +19,10 @@ remains pending. Publication controls eligibility for the future wedding
 website. **Cloudflare R2 migration is required before production.** See
 [the migration checklist](#cloudflare-r2-migration-required-before-production).
 
-Tasks & Checklist Phase 1 is implemented. Code review and manual QA
+Tasks & Checklist Phases 1 and 2 are complete. Organizers can open,
+edit, complete, reopen and delete tasks. Phase 2 received organizer
+approval after review and QA fixes. Phase 3 is in design planning.
+Phase 1 review and QA
 fixes cover production indexes, account switching, responsive card
 layouts and returning to the original checklist page.
 Organizers can [browse tasks](http://localhost:3000/tasks) and
@@ -496,3 +499,41 @@ Adding credentials alone will not switch the storage provider.
   and page navigation after the QA fixes remains unconfirmed.
 - Editing, completion, deletion, filters, custom categories, board view
   and starter checklists remain outside Phase 1.
+
+## 2026-12-30 — Tasks & Checklist Phase 2
+
+- Located 36 named Phase 2 Stitch frames. Used representative desktop,
+  tablet and mobile designs with the existing organizer navigation, Events
+  layout, form controls and confirmation dialogs. Kept the three approved
+  task statuses. Duplicate Task and In Review remain outside scope.
+- Open task details from a title or action menu. Editing supports
+  reassignment, optional field clearing, linked events and status changes.
+  Back and Cancel retain the checklist page. Completed tasks are read-only
+  until reopened to In Progress, and can be deleted with confirmation.
+- Writes check account, wedding and task revision. Stale edits retain
+  the draft until an explicit reload. Removing an organizer advances
+  affected task revisions. Deletion hides the task and clears its links,
+  preserving the creation key to prevent replay.
+- Confirmation dialogs retain the task revision and title shown when opened.
+  A refresh after remote completion preserves the open draft, warns the
+  editor and blocks stale saves. Direct visits to edit a completed task
+  still redirect to details. Isolated Chrome checks with simulated refreshes
+  verified completion and deletion headers and draft retention.
+- QA fixes keep long titles inside dialogs, show the edited title when
+  confirming completion and restore the previous status on cancellation.
+  Task details use the picker’s role labels. Mobile form controls follow
+  visual order. Isolated Chrome checks at 412 × 924 and 1366 × 768 covered
+  160-character titles, draft retention and visible control order.
+- Formatting, lint, type checking, 45 unit tests, 34 integration tests and
+  the production build passed. Signed-out list, detail and edit requests
+  redirected to login. The individual task API returned 401.
+- The organizer approved Phase 2 after the review and manual QA fixes.
+
+## 2026-12-30 — Tasks & Checklist Phase 3 planning
+
+- Plan search, filtering, sorting, All Tasks and My Tasks, and custom task
+  categories. Preserve the current list context when opening and returning
+  from task details, editing and creation.
+- No Phase 3 task screens were identified in the Stitch project. Desktop,
+  tablet and mobile designs are next. Development has not started.
+- Board view, dashboard totals and starter checklists remain separate work.

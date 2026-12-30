@@ -1,28 +1,13 @@
-import { currentAccount, validOrigin } from "@/server/auth/session";
-import { currentWedding } from "@/server/modules/wedding/workspace";
-import { organizerLimit } from "@/server/security/auth-limit";
+import { taskAccess } from "@/server/http/task-access";
 import { responses, readJson } from "@/server/http/json";
 import { taskQuery, taskCreate, unavailable } from "@/lib/contracts/tasks";
 import { listTasks, createTask } from "@/server/modules/tasks/service";
 async function handle(request: Request) {
   const { ok, fail, list } = responses();
   try {
-    if (request.method === "POST" && !validOrigin(request))
-      return fail(403, "FORBIDDEN", "Invalid origin.");
-    const user = await currentAccount();
-    if (!user) return fail(401, "INVALID_SESSION", "Sign in to continue.");
-    const retry = await organizerLimit(user.id);
-    if (retry) {
-      const res = fail(
-        429,
-        "RATE_LIMITED",
-        "Too many requests. Please try again later.",
-      );
-      res.headers.set("Retry-After", String(retry));
-      return res;
-    }
-    const wedding = await currentWedding(user);
-    if (!wedding) return fail(403, "FORBIDDEN", "Wedding required.");
+    const access = await taskAccess(request, fail);
+    if (access instanceof Response) return access;
+    const { user, wedding } = access;
     if (request.method === "GET") {
       const query = taskQuery.safeParse(
         Object.fromEntries(new URL(request.url).searchParams),
@@ -32,20 +17,6 @@ async function handle(request: Request) {
       const result = await listTasks(wedding, query.data);
       return list(result.data, result.pagination);
     }
-    const accountId = request.headers.get("X-Expected-Account-Id");
-    const weddingId = request.headers.get("X-Expected-Wedding-Id");
-    if (!accountId || !weddingId)
-      return fail(
-        428,
-        "PRECONDITION_REQUIRED",
-        "Reopen the task form before saving.",
-      );
-    if (accountId !== user.id || weddingId !== wedding.id)
-      return fail(
-        412,
-        "PRECONDITION_FAILED",
-        "Your account or wedding has changed.",
-      );
     const key = request.headers.get("idempotency-key");
     if (!key || !/^[-_a-zA-Z0-9]{1,128}$/.test(key))
       return fail(

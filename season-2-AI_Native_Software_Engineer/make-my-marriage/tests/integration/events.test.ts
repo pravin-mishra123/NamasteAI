@@ -1,4 +1,9 @@
 import {
+  GET as taskDetail,
+  PATCH as patchTask,
+  DELETE as deleteTask,
+} from "@/app/api/v1/tasks/[id]/route";
+import {
   GET as readEvent,
   PATCH,
   DELETE,
@@ -548,6 +553,7 @@ test("task creation validates wedding links, retries, deadlines and pagination",
     overdue: true,
     dueAt: "2020-01-01T18:29:59.999Z",
     assignee: user.name,
+    assigneeIsCreator: true,
     event: event.name,
     category: category.name,
   });
@@ -564,6 +570,89 @@ test("task creation validates wedding links, retries, deadlines and pagination",
     priority: "HIGH",
   });
   expect((await (await get("?limit=1&page=2")).json()).data[0].id).toBe(row.id);
+  const ctx = { params: Promise.resolve({ id: row.id }) };
+  const endpoint = taskUrl + "/" + row.id;
+  const detail = () => taskDetail(new Request(endpoint), ctx);
+  const change = (tag: string, fields: object | null) => {
+    const method = fields ? "PATCH" : "DELETE";
+    return (fields ? patchTask : deleteTask)(
+      new Request(endpoint, {
+        method,
+        headers: {
+          origin,
+          "Content-Type": "application/json",
+          ...expected,
+          "If-Match": tag,
+        },
+        body: fields ? JSON.stringify(fields) : undefined,
+      }),
+      ctx,
+    );
+  };
+  const first = await detail();
+  expect((await first.json()).data.createdBy).toBe(user.name);
+  const original = first.headers.get("ETag")!;
+  expect((await change("", null)).status).toBe(428);
+  expect((await change(original, { assigneeId: outside.id })).status).toBe(422);
+  expect((await change(original, { eventId: foreignEvent.id })).status).toBe(
+    422,
+  );
+  expect((await change(original, { status: "INVALID" })).status).toBe(400);
+  const edits = await Promise.all(
+    ["A", "B"].map((description) =>
+      change(original, { description, assigneeId: null, categoryId: null }),
+    ),
+  );
+  expect(edits.map((r) => r.status).sort()).toEqual([200, 412]);
+  const updated = edits.find((r) => r.ok)!;
+  const edited = (await updated.json()).data;
+  expect(edited.eventId).toBe(event.id);
+  expect(edited.assigneeId).toBeUndefined();
+  expect(edited.dueAt).toBe(row.dueAt);
+  const complete = await change(updated.headers.get("etag")!, {
+    status: "COMPLETED",
+  });
+  expect((await complete.json()).data).toMatchObject({
+    completedAt: expect.any(String),
+    overdue: false,
+  });
+  const done = complete.headers.get("etag")!;
+  expect((await change(done, { title: "Locked" })).status).toBe(409);
+  const reopened = await change(done, { status: "IN_PROGRESS" });
+  const again = (await reopened.json()).data;
+  expect(again.completedAt).toBeUndefined();
+  expect(again.overdue).toBe(true);
+  expect((await change(original, null)).status).toBe(412);
+  token = foreign.token;
+  expect((await detail()).status).toBe(404);
+  expect((await change(done, null)).status).toBe(412);
+  token = owner.token;
+  expect((await change(reopened.headers.get("etag")!, null)).status).toBe(204);
+  expect((await detail()).status).toBe(404);
+  expect((await post(payload, "same")).status).toBe(409);
+  expect((await (await get()).json()).data).toHaveLength(1);
+  const coAdmin = (await signup({
+    name: "Task Co-Admin",
+    email: "task-coadmin@example.com",
+    password: "a long test password",
+  }))!;
+  await User.updateOne(
+    { _id: coAdmin.account.id },
+    { $set: { weddingId: owner.id, role: "ADMIN" } },
+  );
+  const assigned = await post({
+    title: "Confirm booking",
+    assigneeId: coAdmin.account.id,
+  });
+  const assignedId = (await assigned.json()).data.id;
+  const assignedDetail = await taskDetail(
+    new Request(taskUrl + "/" + assignedId),
+    { params: Promise.resolve({ id: assignedId }) },
+  );
+  expect((await assignedDetail.json()).data).toMatchObject({
+    assigneeRole: "ADMIN",
+    assigneeIsCreator: false,
+  });
   token = foreign.token;
   expect((await post({ title })).status).toBe(412);
   expect((await (await get()).json()).data).toHaveLength(0);

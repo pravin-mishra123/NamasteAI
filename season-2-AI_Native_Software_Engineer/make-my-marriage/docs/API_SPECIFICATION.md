@@ -264,6 +264,13 @@ Create task. Input: TaskCreate. Output: Task.
 
 **GET /api/v1/tasks/{id}** — O · 200
 
+Phase 2 returns an ETag for each task revision. PATCH and DELETE require
+the original expected account and wedding headers plus If-Match (428 when
+missing, 412 when stale). A null optional field clears it. Omitted fields
+are preserved. A date-only dueDate follows the creation rules.
+Completed tasks allow deletion or a status-only change to IN_PROGRESS.
+Deleted tasks return 404. Reusing their creation key returns 409.
+
 Get task. Input: none. Output: Task.
 
 **PATCH /api/v1/tasks/{id}** — O · 200

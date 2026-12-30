@@ -1,3 +1,5 @@
+import { TaskActions } from "./actions";
+import { taskPath } from "@/lib/contracts/tasks";
 import Image from "next/image";
 import { Plus, Clock, ChevronLeft, ChevronRight } from "lucide-react";
 import { priorityNames, statusNames } from "@/lib/contracts/tasks";
@@ -10,9 +12,11 @@ export function TaskList({
   data,
   pagination,
   current,
+  weddingId,
   timezone,
 }: Awaited<ReturnType<typeof listTasks>> & {
   current: string;
+  weddingId: string;
   timezone: string;
 }) {
   const { page, limit, total, totalPages } = pagination;
@@ -72,6 +76,7 @@ export function TaskList({
                   "Due Date",
                   "Priority",
                   "Status",
+                  "Actions",
                 ].map((label) => (
                   <th scope="col" key={label}>
                     {label}
@@ -83,7 +88,12 @@ export function TaskList({
               {data.map((t) => (
                 <tr key={t.id}>
                   <th scope="row">
-                    <strong>{t.title}</strong>
+                    <a
+                      className="hover:underline"
+                      href={taskPath("/tasks/" + t.id, page)}
+                    >
+                      <strong>{t.title}</strong>
+                    </a>
                     {t.description && (
                       <p
                         title={t.description}
@@ -145,6 +155,14 @@ export function TaskList({
                     <span className={s.badge} data-tone={t.status}>
                       {statusNames[t.status]}
                     </span>
+                  </td>
+                  <td className={s.actions}>
+                    <TaskActions
+                      current={current}
+                      weddingId={weddingId}
+                      page={page}
+                      task={t}
+                    />
                   </td>
                 </tr>
               ))}

@@ -20,7 +20,7 @@ export function coordinatorOptions(
   }));
 }
 
-export function roleName(person: Coordinator) {
+export function roleName(person: Pick<Coordinator, "role" | "isCreator">) {
   return person.isCreator
     ? "Wedding Creator"
     : person.role === "ADMIN"

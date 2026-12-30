@@ -314,6 +314,8 @@ Checklist and assignments.
 | createdBy | Actor | R |
 | idempotencyKey | string | Required for manual creation, scoped to the wedding and creator |
 | requestHash | string | Fingerprint of validated input for retry comparisons |
+| revision | integer | Starts at zero, including legacy records. Increment on edits and automatic unassignment. |
+| deletedAt | Date | Exclude deleted tasks from reads and clear links. Retain the creation key to prevent duplicate retries. |
 
 **Indexes:** {weddingId:1,status:1,dueAt:1}; {weddingId:1,assigneeId:1,status:1,dueAt:1}; {weddingId:1,eventId:1}.
 

@@ -1,5 +1,14 @@
 "use client";
+import { redirect } from "next/navigation";
 import { useState, useEffect, useRef, type FormEvent } from "react";
+import type { TaskData } from "@/server/modules/tasks/service";
+import {
+  taskTag,
+  taskPath,
+  statusNames,
+  type TaskPatch,
+} from "@/lib/contracts/tasks";
+import { taskSuccess } from "./success";
 import { ArrowLeft, Info } from "lucide-react";
 import {
   taskCreate,
@@ -23,26 +32,50 @@ const optional = (
 );
 export function CreateTask({
   current,
+  initial,
   returnPage = 1,
   weddingId,
   timezone,
   categories,
 }: {
   current: string;
+  initial?: TaskData;
   returnPage?: number;
   weddingId: string;
   timezone: string;
   categories: Option[];
 }) {
   const hydrated = useHydrated();
-  const listHref = returnPage > 1 ? "/tasks?page=" + returnPage : "/tasks";
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [categoryId, setCategory] = useState("");
-  const [eventId, setEvent] = useState("");
-  const [assigneeId, setAssignee] = useState<string>();
-  const [dueDate, setDate] = useState("");
-  const [priority, setPriority] = useState<TaskInput["priority"]>("MEDIUM");
+  // Keep the saved revision and values together through server refreshes.
+  const [task] = useState(initial);
+  const stale = task && initial && initial.revision !== task.revision;
+  const [originalDate] = useState(() =>
+    task?.dueAt
+      ? new Intl.DateTimeFormat("sv-SE", { timeZone: timezone }).format(
+          new Date(task.dueAt),
+        )
+      : "",
+  );
+  const listHref = taskPath(task ? "/tasks/" + task.id : "/tasks", returnPage);
+  const [title, setTitle] = useState(task?.title ?? "");
+  const [description, setDescription] = useState(task?.description ?? "");
+  const [categoryId, setCategory] = useState(task?.categoryId ?? "");
+  const [eventId, setEvent] = useState(task?.eventId ?? "");
+  const [assigneeId, setAssignee] = useState(task?.assigneeId);
+  const [dueDate, setDate] = useState(originalDate);
+  const [priority, setPriority] = useState<TaskInput["priority"]>(
+    task?.priority ?? "MEDIUM",
+  );
+  const [status, setStatus] = useState<TaskData["status"]>(
+    task?.status ?? "TODO",
+  );
+  const [confirmCompletion, setConfirmCompletion] = useState(false);
+  const beforeCompletion = useRef(status);
+  function cancelCompletion() {
+    setStatus(beforeCompletion.current);
+    setConfirmCompletion(false);
+  }
+  const [conflict, setConflict] = useState("");
   const [missingEvent, setMissingEvent] = useState(false);
   const [missingMember, setMissingMember] = useState(false);
   const [missingCategory, setMissingCategory] = useState(false);
@@ -53,15 +86,18 @@ export function CreateTask({
   const leaving = useRef(false);
   const attempt = useRef<{ body: string; key: string } | null>(null);
   const notice = useRef<HTMLParagraphElement>(null);
-  const dirty = !!(
-    title ||
-    description ||
-    categoryId ||
-    eventId ||
-    assigneeId ||
-    dueDate ||
-    priority !== "MEDIUM"
-  );
+  const patch: TaskPatch = {};
+  if (title !== (task?.title ?? "")) patch.title = title.trim();
+  if (description !== (task?.description ?? ""))
+    patch.description = description.trim() || null;
+  if (categoryId !== (task?.categoryId ?? ""))
+    patch.categoryId = categoryId || null;
+  if (eventId !== (task?.eventId ?? "")) patch.eventId = eventId || null;
+  if (assigneeId !== task?.assigneeId) patch.assigneeId = assigneeId || null;
+  if (dueDate !== originalDate) patch.dueDate = dueDate || null;
+  if (priority !== (task?.priority ?? "MEDIUM")) patch.priority = priority;
+  if (status !== (task?.status ?? "TODO")) patch.status = status;
+  const dirty = Object.keys(patch).length > 0;
   useEffect(() => {
     if (!dirty) return;
     function unload(e: BeforeUnloadEvent) {
@@ -98,7 +134,11 @@ export function CreateTask({
   }, [busy, error]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || stale || (task && !dirty)) return;
+    await save(false);
+  }
+  async function save(confirmed: boolean) {
+    if (busy || stale) return;
     setError("");
     if (!title.trim()) {
       setBadTitle(true);
@@ -118,33 +158,52 @@ export function CreateTask({
       setError("Check your task details and due date.");
       return;
     }
-    const body = JSON.stringify(parsed.data);
+    if (!confirmed && patch.status === "COMPLETED") {
+      setConfirmCompletion(true);
+      return;
+    }
+    setConfirmCompletion(false);
+    const body = JSON.stringify(task ? patch : parsed.data);
     if (attempt.current?.body !== body)
       attempt.current = { body, key: crypto.randomUUID() };
     setBusy(true);
     try {
-      const response = await fetch("/api/v1/tasks", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": attempt.current.key,
-          "X-Expected-Account-Id": current,
-          "X-Expected-Wedding-Id": weddingId,
+      const response = await fetch(
+        "/api/v1/tasks" + (task ? "/" + task.id : ""),
+        {
+          method: task ? "PATCH" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(task
+              ? { "If-Match": taskTag(task.id, task.revision) }
+              : { "Idempotency-Key": attempt.current.key }),
+            "X-Expected-Account-Id": current,
+            "X-Expected-Wedding-Id": weddingId,
+          },
+          body,
+          signal: AbortSignal.timeout(20000),
         },
-        body,
-        signal: AbortSignal.timeout(20000),
-      });
+      );
+      if (
+        response.status === 412 &&
+        task &&
+        (await response.json()).error.code === "TASK_CHANGED"
+      ) {
+        setConflict("changed");
+        return;
+      }
       if (response.status === 401 || response.status === 412)
         return redirectAfterSessionEnd("/access-check");
-      if (response.status === 201) {
-        try {
-          sessionStorage.setItem("mmm:task-created", "1");
-        } catch {
-          /* Storage is optional. */
-        }
-        leaving.current = true;
-        window.location.replace("/tasks");
+      if (task && (response.status === 404 || response.status === 409)) {
+        setConflict(response.status === 404 ? "missing" : "changed");
         return;
+      }
+      if (response.ok) {
+        leaving.current = true;
+        return taskSuccess(
+          task ? "Task updated successfully." : "Task created successfully.",
+          task ? listHref : "/tasks",
+        );
       }
       if (response.status === 422) {
         const field = (await response.json()).error?.details?.[0]?.field;
@@ -168,12 +227,15 @@ export function CreateTask({
       else throw Error();
     } catch {
       setError(
-        "We couldn’t create your task. Check your connection and try again.",
+        "We couldn’t save your task. Check your connection and try again.",
       );
     } finally {
       setBusy(false);
     }
   }
+  // Only redirect an editor opened on an already completed task. A refresh
+  // must keep the original form mounted so the organizer can recover edits.
+  if (task?.status === "COMPLETED") redirect(listHref);
   return (
     <div className="mx-auto max-w-3xl">
       <a
@@ -181,18 +243,43 @@ export function CreateTask({
         href={listHref}
       >
         <ArrowLeft size={16} />
-        Back to Tasks
+        {task ? "Back to Task Details" : "Back to Tasks"}
       </a>
-      <h1>Create Task</h1>
+      <h1>{task ? "Edit Task" : "Create Task"}</h1>
       <p className="mt-1 mb-6 text-muted-foreground">
-        Add a wedding preparation task and assign it to your team.
+        {task
+          ? "Update task details and keep your wedding preparations on track."
+          : "Add a wedding preparation task and assign it to your team."}
       </p>
+      {stale && (
+        <div
+          role="alert"
+          className="sticky top-3 z-10 mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+        >
+          {initial.status === "COMPLETED"
+            ? "Another organizer completed this task."
+            : "Another organizer updated this task."}{" "}
+          Your draft is still here. Copy any changes you want to keep before
+          reloading.{" "}
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={() => setConflict("changed")}
+          >
+            Reload Latest Task
+          </button>
+        </div>
+      )}
       <form method="post" className={ui.form} onSubmit={submit}>
         <fieldset disabled={busy} className="min-w-0">
           <section>
             <h2>Task Details</h2>
             <label className={ui.field}>
-              Task Title <span className="text-primary">*</span>
+              Task Title{" "}
+              <span className="float-right text-xs text-muted-foreground">
+                {title.length} / 160
+              </span>{" "}
+              <span className="text-primary">*</span>
               <input
                 id="title"
                 aria-required
@@ -209,6 +296,9 @@ export function CreateTask({
             </label>
             <label className={ui.field}>
               Description {optional}
+              <span className="float-right text-xs text-muted-foreground">
+                {description.length} / 2,000
+              </span>
               <textarea
                 rows={4}
                 maxLength={2000}
@@ -245,6 +335,11 @@ export function CreateTask({
                 )}
               </label>
               <EventPicker
+                original={
+                  task?.eventId && task.event
+                    ? { id: task.eventId, name: task.event }
+                    : undefined
+                }
                 timezone={timezone}
                 value={eventId}
                 invalid={missingEvent}
@@ -297,13 +392,34 @@ export function CreateTask({
                 ))}
               </div>
             </fieldset>
-            <p className={ui.zone}>
-              <Info size={17} />
-              New tasks are created with To Do status.
-            </p>
+            {task ? (
+              <label className={ui.field}>
+                Status
+                <select
+                  className="mt-2 block h-11 w-full rounded-lg border bg-white px-3"
+                  value={status}
+                  onChange={(e) => {
+                    if (e.target.value === "COMPLETED")
+                      beforeCompletion.current = status;
+                    setStatus(e.target.value as TaskData["status"]);
+                  }}
+                >
+                  {Object.entries(statusNames).map(([k, name]) => (
+                    <option key={k} value={k}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p className={ui.zone}>
+                <Info size={17} />
+                New tasks are created with To Do status.
+              </p>
+            )}
           </section>
         </fieldset>
-        {error && (
+        {error && !stale && (
           <p role="alert" ref={notice} tabIndex={-1} className={dialog.warning}>
             {error}{" "}
             <button type="submit" disabled={busy}>
@@ -311,10 +427,10 @@ export function CreateTask({
             </button>
           </p>
         )}
-        <div className="mt-6 flex flex-col-reverse items-stretch justify-end gap-3 border-t pt-6 sm:flex-row">
+        <div className="mt-6 flex flex-col items-stretch justify-end gap-3 border-t pt-6 sm:flex-row">
           <a
             href={listHref}
-            className="rounded-lg border px-5 py-3 text-center font-medium"
+            className="hidden rounded-lg border px-5 py-3 text-center font-medium sm:block"
           >
             Cancel
           </a>
@@ -323,16 +439,80 @@ export function CreateTask({
             className={ui.primary}
             disabled={
               !hydrated ||
+              stale ||
+              (!!task && !dirty) ||
               busy ||
               missingCategory ||
               missingMember ||
               missingEvent
             }
           >
-            {busy ? "Creating Task…" : "Create Task"}
+            {task
+              ? busy
+                ? "Saving…"
+                : "Save Changes"
+              : busy
+                ? "Creating Task…"
+                : "Create Task"}
           </button>
+          <a
+            href={listHref}
+            className="rounded-lg border px-5 py-3 text-center font-medium sm:hidden"
+          >
+            Cancel
+          </a>
         </div>
       </form>
+      {confirmCompletion && !stale && (
+        <Modal
+          title="Mark task as completed?"
+          description={`“${title.trim()}” will be marked as completed. You can reopen it later.`}
+          close={cancelCompletion}
+        >
+          <div className={dialog.buttons}>
+            <button data-safe onClick={cancelCompletion}>
+              Cancel
+            </button>
+            <button className={dialog.confirm} onClick={() => save(true)}>
+              Mark as Completed
+            </button>
+          </div>
+        </Modal>
+      )}
+      {conflict && (
+        <Modal
+          title={
+            conflict === "missing"
+              ? "This task is no longer available"
+              : "This task has changed"
+          }
+          description={
+            conflict === "missing"
+              ? "Leaving will discard your unsaved changes."
+              : "Another organizer updated this task. Reloading will discard your unsaved changes."
+          }
+          close={() => setConflict("")}
+        >
+          <div className={dialog.buttons}>
+            <button data-safe onClick={() => setConflict("")}>
+              Keep Editing
+            </button>
+            <button
+              className={dialog.confirm}
+              onClick={() => {
+                leaving.current = true;
+                if (conflict === "missing")
+                  window.location.assign(taskPath("/tasks", returnPage));
+                else if (initial?.status === "COMPLETED")
+                  window.location.replace(listHref);
+                else window.location.reload();
+              }}
+            >
+              {conflict === "missing" ? "Back to Tasks" : "Reload Latest Task"}
+            </button>
+          </div>
+        </Modal>
+      )}
       {leave && (
         <Modal
           title="Discard changes?"
