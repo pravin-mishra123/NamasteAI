@@ -327,6 +327,15 @@ deadlines use the end of the selected day in the wedding time zone.
 
 **Rules:** CompletedAt set only when completed; overdue derived from dueAt and status. Unassign removed organizers. Starter checklist inserts ordinary tasks.
 
+Optional starterId is a stable catalogue slug. A partial unique index on
+(weddingId, starterId) for string values prevents duplicates even after
+edits and soft deletion. Reserve the starter: prefix for internal task
+idempotency keys. Every successful starter import writes a taskStarterReceipts
+document in the task transaction, even when no tasks are added. The unique
+key is (weddingId, userId, idempotencyKey). Store the canonical selection
+hash and original added and alreadyAdded arrays for exact replay.
+Run npm run db:indexes before production rollout.
+
 **Example**
 ```json
 {

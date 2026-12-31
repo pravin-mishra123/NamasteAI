@@ -199,10 +199,18 @@ export function Explorer({
             Organize your wedding preparations and keep everyone on track.
           </p>
         </div>
-        <a className={ui.primary} href={taskPath("/tasks/new", navigation)}>
-          <Plus size={18} />
-          Add Task
-        </a>
+        <div className="flex flex-wrap gap-3">
+          <a
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-primary/30 bg-white px-3 font-semibold text-primary hover:bg-secondary"
+            href={taskPath("/tasks/starter", navigation)}
+          >
+            <ClipboardList size={17} /> Starter Checklist
+          </a>
+          <a className={ui.primary} href={taskPath("/tasks/new", navigation)}>
+            <Plus size={18} />
+            Add Task
+          </a>
+        </div>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className={controls.switcher} role="group" aria-label="Task scope">

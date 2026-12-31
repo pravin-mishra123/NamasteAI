@@ -1,6 +1,6 @@
 # Make My Marriage project status
 
-Last updated 2026-12-31
+Last updated 2027-01-01
 
 ## Current status
 
@@ -19,12 +19,14 @@ remains pending. Publication controls eligibility for the future wedding
 website. **Cloudflare R2 migration is required before production.** See
 [the migration checklist](#cloudflare-r2-migration-required-before-production).
 
-Tasks & Checklist Phases 1 through 4 are complete. Organizers can open,
+All five planned Tasks & Checklist phases are complete. Organizers can open,
 edit, complete, reopen and delete tasks. They can also search, filter
 and sort All Tasks or My Tasks and manage custom categories.
 Organizers can switch between List View and the
 [Kanban board](http://localhost:3000/tasks?layout=board) and drag cards
-between statuses. Dashboard totals and starter checklists are planned for Phase 5.
+between statuses. Wedding Overview shows progress and upcoming deadlines.
+The optional [starter checklist](http://localhost:3000/tasks/starter)
+offers 32 suggestions across eight groups.
 Phase 1 review and QA fixes cover production indexes, account switching, responsive card
 layouts and returning to the original checklist page.
 Organizers can [browse tasks](http://localhost:3000/tasks) and
@@ -609,3 +611,33 @@ Adding credentials alone will not switch the storage provider.
   and models stay on the same connection. A regression test simulates a
   missed heartbeat. Signup, login and session lookup passed against the
   local server. The temporary account and its sessions were removed.
+
+## 2026-12-31 — Tasks & Checklist Phase 5
+
+- Located 39 Stitch screens and reviewed representative dashboard, entry,
+  selection, review and success layouts. The existing organizer shell and
+  wedding editor remain in place.
+- Wedding Overview shows clickable task counts, completion progress,
+  overdue warnings and up to five upcoming tasks in wedding time. A wedding
+  without tasks offers manual creation or the optional starter checklist.
+- Organizers can search 32 suggestions in eight groups, select individual
+  tasks or groups, review, cancel, retry or import. Tasks start unassigned
+  in To Do without dates or events. Matching active categories are reused.
+  Imports retain their suggestion IDs after edits and soft deletion.
+- Integration checks covered wedding isolation, overlapping imports, retries,
+  soft deletion, local date boundaries and index deployment. Signed-in Chrome
+  checks with a disposable database covered empty and populated dashboards,
+  cancel and resume, a simulated network failure, retry, all 32 imports,
+  pagination and returning to a completed checklist. Checked the review
+  dialog at 1440, 768, 412 and 320 pixels.
+- Review fixes persist receipts even for zero-add imports and cap incomplete
+  progress at 99%. Regression checks cover replay, changed selections and
+  the transition from 199 to 200 completed tasks.
+
+## 2027-01-01 — Tasks & Checklist Phase 5 approved
+
+- Phase 5 was approved after the review fixes, completing the planned
+  Tasks & Checklist scope. Formatting, lint, type checking, 52 unit tests,
+  39 integration tests and the production build passed.
+- Before production, run `npm run db:indexes` for the starter task and
+  import receipt indexes. Physical-device verification remains pending.

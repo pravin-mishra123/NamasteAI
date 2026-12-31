@@ -32,6 +32,11 @@ import {
   isOverdue,
 } from "@/server/modules/tasks/service";
 import { Task } from "@/server/modules/tasks/model";
+import { POST as importChecklist } from "@/app/api/v1/tasks/starter/route";
+import { importedIds } from "@/server/modules/tasks/starter";
+import { taskSummary } from "@/server/modules/tasks/service";
+import { clock } from "@/server/modules/events/schedule";
+import { starterIds } from "@/lib/contracts/starter";
 import {
   POST as upload,
   GET as preview,
@@ -461,6 +466,14 @@ test("the deployment CLI creates every task index with auto-indexing disabled", 
   const client = await mongoose.mongo.MongoClient.connect(db.getUri());
   try {
     const indexes = await client.db(name).collection("tasks").indexes();
+    expect(
+      await client.db(name).collection("taskStarterReceipts").indexes(),
+    ).toContainEqual(
+      expect.objectContaining({
+        key: { weddingId: 1, userId: 1, idempotencyKey: 1 },
+        unique: true,
+      }),
+    );
     for (const [key] of Task.schema.indexes())
       expect(
         indexes.some(
@@ -477,6 +490,140 @@ test("the deployment CLI creates every task index with auto-indexing disabled", 
     await client.close();
   }
 }, 30000);
+
+test("starter imports are scoped, atomic, repeatable and safe across overlapping selections", async () => {
+  const first = await organizer("first-starter@example.com");
+  const account = (await findAccount(first.token))!;
+  const post = (
+    ids: string[],
+    key: string = crypto.randomUUID(),
+    target = first.id,
+  ) =>
+    importChecklist(
+      new Request(origin + "/api/v1/tasks/starter", {
+        method: "POST",
+        headers: {
+          origin,
+          "Content-Type": "application/json",
+          "X-Expected-Account-Id": account.id,
+          "X-Expected-Wedding-Id": target,
+          "Idempotency-Key": key,
+        },
+        body: JSON.stringify({ ids }),
+      }),
+    );
+  expect((await post([])).status).toBe(400);
+  expect((await post(["date", "date"])).status).toBe(400);
+  expect((await post(["date", "invalid"])).status).toBe(400);
+  expect((await post(["date"], crypto.randomUUID(), "other")).status).toBe(412);
+  expect(await importedIds(first.id)).toEqual([]);
+  const key = crypto.randomUUID();
+  const response = await post(["date", "budget"], key);
+  expect(response.status).toBe(200);
+  const data = (await response.json()).data;
+  expect(data.added).toEqual(["date", "budget"]);
+  expect((await (await post(["date", "budget"], key)).json()).data).toEqual(
+    data,
+  );
+  expect((await post(["guests"], key)).status).toBe(409);
+  const emptyKey = crypto.randomUUID();
+  const empty = await post(["budget", "date"], emptyKey);
+  expect(empty.status).toBe(200);
+  const emptyResult = { added: [], alreadyAdded: ["budget", "date"] };
+  expect((await empty.json()).data).toEqual(emptyResult);
+  expect(
+    (await (await post(["date", "budget"], emptyKey)).json()).data,
+  ).toEqual(emptyResult);
+  expect((await post(["guests"], emptyKey)).status).toBe(409);
+  expect(await importedIds(first.id)).not.toContain("guests");
+  const results = await Promise.all([
+    post(["venue", "guests"]),
+    post(["venue", "menu"]),
+  ]);
+  const added = await Promise.all(
+    results.map(async (r) => (await r.json()).data.added),
+  );
+  expect(added.flat().sort()).toEqual(["guests", "menu", "venue"]);
+  const row = await Task.findOne({ weddingId: first.id, starterId: "date" })
+    .lean()
+    .orFail();
+  expect(row.status).toBe("TODO");
+  expect(row.assigneeId ?? row.dueAt ?? row.eventId).toBeUndefined();
+  expect(row.categoryId).toBeTruthy();
+  await Task.updateOne(
+    { _id: row._id, weddingId: first.id },
+    { $set: { deletedAt: new Date() } },
+  );
+  expect((await (await post(["date"])).json()).data).toEqual({
+    added: [],
+    alreadyAdded: ["date"],
+  });
+  expect((await post(starterIds)).status).toBe(200);
+  expect(await importedIds(first.id)).toHaveLength(32);
+  const second = await organizer("second-starter@example.com");
+  expect(await importedIds(second.id)).toEqual([]);
+  expect((await post(["date"])).status).toBe(412);
+});
+
+test("dashboard reserves 100% for fully completed checklists", async () => {
+  const owner = await organizer("rounding@example.com");
+  const account = (await findAccount(owner.token))!;
+  const wedding = (await currentWedding(account))!;
+  await Task.insertMany(
+    Array.from({ length: 200 }, (_, i) => ({
+      weddingId: owner.id,
+      title: "Task " + i,
+      createdBy: { userId: account.id, displayName: account.name },
+      idempotencyKey: String(i),
+      requestHash: "test",
+      status: i === 199 ? "TODO" : "COMPLETED",
+    })),
+  );
+  expect((await taskSummary(wedding)).percent).toBe(99);
+  await Task.updateOne(
+    { weddingId: owner.id, status: "TODO" },
+    { $set: { status: "COMPLETED", completedAt: new Date() } },
+  );
+  expect((await taskSummary(wedding)).percent).toBe(100);
+});
+
+test("dashboard counts exclude deleted tasks and respect local dates and completion", async () => {
+  const owner = await organizer("progress@example.com");
+  const account = (await findAccount(owner.token))!;
+  const wedding = (await currentWedding(account))!;
+  expect(await taskSummary(wedding)).toMatchObject({
+    total: 0,
+    percent: 0,
+    upcoming: [],
+  });
+  const midnight = clock(wedding.timezone).midnight.getTime();
+  const day = 86400000;
+  const dates = [-1, -1, 0, day, 7 * day, 8 * day, null, 0];
+  await Task.insertMany(
+    dates.map((offset, i) => ({
+      weddingId: owner.id,
+      title: "Test " + i,
+      createdBy: { userId: account.id, displayName: account.name },
+      idempotencyKey: String(i),
+      requestHash: "test",
+      status: i === 1 ? "COMPLETED" : i === 2 ? "IN_PROGRESS" : "TODO",
+      deletedAt: i === 7 ? new Date() : undefined,
+      dueAt: offset === null ? undefined : new Date(midnight + offset),
+    })),
+  );
+  const summary = await taskSummary(wedding);
+  expect(summary).toMatchObject({
+    total: 7,
+    percent: 14,
+    overdue: 1,
+    totals: { TODO: 5, IN_PROGRESS: 1, COMPLETED: 1 },
+  });
+  expect(summary.upcoming.map((t) => t.when)).toEqual([
+    "Today",
+    "Tomorrow",
+    "In 7 days",
+  ]);
+});
 
 test("task creation validates wedding links, retries, deadlines and pagination", async () => {
   const taskUrl = origin + "/api/v1/tasks";

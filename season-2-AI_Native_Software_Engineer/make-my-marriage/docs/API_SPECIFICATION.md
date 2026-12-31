@@ -240,6 +240,21 @@ counts otherwise. Input: none. Output: no body.
 
 ### 06 Tasks
 
+Phase 5 adds POST /api/v1/tasks/starter. Send the usual task account and
+wedding preconditions, a UUID Idempotency-Key and JSON `{ ids: string[] }`
+containing 1–32 distinct catalogue IDs. In one wedding-scoped transaction,
+add only unseen suggestions. Return 200 with `{ added, alreadyAdded }`
+as ID arrays. Retry the same selection with the same key after a lost
+response. Reusing a successful import key for different IDs returns 409,
+including when the first request added no tasks.
+Imports create ordinary unassigned To Do tasks without dates or events.
+Match active wedding categories by name, otherwise leave uncategorized.
+Manual tasks with similar titles are independent.
+
+Wedding Overview reads counts for all nondeleted tasks. Overdue is a
+subset of unfinished tasks before local midnight. Upcoming shows at most
+five unfinished tasks due today through seven days ahead in wedding time.
+
 Phase 4 uses the same task records and revision-checked PATCH route for
 board moves. The organizer page accepts layout=list or board and an optional
 column (TODO, IN_PROGRESS or COMPLETED). These are presentation preferences.

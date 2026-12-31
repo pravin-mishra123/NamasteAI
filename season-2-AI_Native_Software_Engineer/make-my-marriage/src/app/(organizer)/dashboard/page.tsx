@@ -7,6 +7,8 @@ import {
 } from "@/server/modules/wedding/workspace";
 import { WeddingFrame } from "@/features/wedding/frame";
 import { Overview } from "@/features/wedding/overview";
+import { taskSummary } from "@/server/modules/tasks/service";
+import { TaskProgress } from "@/features/tasks/progress";
 
 export const metadata = {
   title: "Organizer dashboard",
@@ -26,9 +28,10 @@ export default async function Dashboard() {
         {null}
       </WeddingFrame>
     );
-  const [status, eventCount] = await Promise.all([
+  const [status, eventCount, summary] = await Promise.all([
     websiteStatus(user),
     countEvents(wedding.id),
+    taskSummary(wedding).catch(() => null),
   ]);
   return (
     <Overview
@@ -36,6 +39,7 @@ export default async function Dashboard() {
       initial={wedding}
       status={status}
       eventCount={eventCount}
+      progress={<TaskProgress summary={summary} />}
     />
   );
 }

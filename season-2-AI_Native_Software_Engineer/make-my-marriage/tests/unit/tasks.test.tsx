@@ -14,6 +14,55 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { CreateTask } from "@/features/tasks/create-task";
 import { TaskList } from "@/features/tasks/list";
+import { TaskProgress } from "@/features/tasks/progress";
+import { starterIds } from "@/lib/contracts/starter";
+
+test("starter catalogue IDs are unique and dashboard links open the matching checklist", () => {
+  expect(new Set(starterIds).size).toBe(32);
+  expect(starterIds).toHaveLength(32);
+  const empty = renderToStaticMarkup(
+    <TaskProgress
+      summary={{
+        total: 0,
+        totals: { TODO: 0, IN_PROGRESS: 0, COMPLETED: 0 },
+        percent: 0,
+        overdue: 0,
+        upcoming: [],
+      }}
+    />,
+  );
+  expect(empty).toContain("/tasks/starter");
+  expect(empty).not.toContain("progressbar");
+  const html = renderToStaticMarkup(
+    <TaskProgress
+      summary={{
+        total: 4,
+        totals: { TODO: 2, IN_PROGRESS: 1, COMPLETED: 1 },
+        percent: 25,
+        overdue: 1,
+        upcoming: [
+          {
+            id: "abc",
+            title: "Venue",
+            status: "TODO",
+            priority: "MEDIUM",
+            assignee: undefined,
+            when: "Today",
+          },
+        ],
+      }}
+    />,
+  );
+  for (const url of [
+    "?status=TODO",
+    "?status=IN_PROGRESS",
+    "?status=COMPLETED",
+    "?due=overdue",
+    "/abc",
+  ])
+    expect(html).toContain("/tasks" + url);
+  expect(html).toContain("25% completed");
+});
 
 const viewer = { current: "me", timezone: "Asia/Kolkata" };
 test("board transitions require confirmation for completion and reopening", () => {

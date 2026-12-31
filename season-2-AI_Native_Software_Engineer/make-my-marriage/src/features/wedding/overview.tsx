@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import "@fontsource-variable/playfair-display";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -30,6 +31,7 @@ type Props = {
   initial: WeddingData;
   status: string | null;
   eventCount: number;
+  progress?: React.ReactNode;
 };
 function Countdown({ wedding }: { wedding: WeddingData }) {
   const [now, setNow] = useState<Date>();
@@ -47,8 +49,15 @@ function Countdown({ wedding }: { wedding: WeddingData }) {
     </span>
   );
 }
-export function Overview({ user, initial, status, eventCount }: Props) {
+export function Overview({
+  user,
+  initial,
+  status,
+  eventCount,
+  progress,
+}: Props) {
   const hydrated = useHydrated();
+  const router = useRouter();
   const [wedding, setWedding] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
@@ -196,6 +205,7 @@ export function Overview({ user, initial, status, eventCount }: Props) {
         return;
       }
       setWedding(result.data);
+      if (wedding.timezone !== result.data.timezone) router.refresh();
       setLength(result.data.description?.length ?? 0);
       setNotice("Wedding details saved");
     } catch {
@@ -279,6 +289,7 @@ export function Overview({ user, initial, status, eventCount }: Props) {
             </button>
           </div>
         </section>
+        {progress}
         <form
           id="details"
           method="post"

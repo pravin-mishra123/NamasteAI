@@ -199,6 +199,107 @@ export async function readTask(wedding: WeddingData, id: string) {
   return row ? (await enrich([row], wedding))[0] : null;
 }
 export type TaskData = NonNullable<Awaited<ReturnType<typeof readTask>>>;
+
+export async function taskSummary(wedding: WeddingData) {
+  const { midnight } = clock(wedding.timezone);
+  const today = Temporal.Instant.fromEpochMilliseconds(
+    midnight.getTime(),
+  ).toZonedDateTimeISO(wedding.timezone);
+  const end = new Date(today.add({ days: 8 }).startOfDay().epochMilliseconds);
+  const [summary] = await Task.aggregate<{
+    counts: { _id: TaskData["status"]; count: number; overdue: number }[];
+    upcoming: (TaskRecord & { _id: Types.ObjectId })[];
+  }>([
+    {
+      $match: {
+        weddingId: new mongoose.Types.ObjectId(wedding.id),
+        deletedAt: null,
+      },
+    },
+    {
+      $facet: {
+        counts: [
+          {
+            $group: {
+              _id: "$status",
+              count: { $sum: 1 },
+              overdue: {
+                $sum: {
+                  $cond: [
+                    {
+                      $and: [
+                        { $eq: [{ $type: "$dueAt" }, "date"] },
+                        { $lt: ["$dueAt", midnight] },
+                        { $ne: ["$status", "COMPLETED"] },
+                      ],
+                    },
+                    1,
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+        ],
+        upcoming: [
+          {
+            $match: {
+              status: { $ne: "COMPLETED" },
+              dueAt: { $gte: midnight, $lt: end },
+            },
+          },
+          { $sort: { dueAt: 1, _id: 1 } },
+          { $limit: 5 },
+        ],
+      },
+    },
+  ]);
+  const totals = { TODO: 0, IN_PROGRESS: 0, COMPLETED: 0 };
+  let overdue = 0,
+    total = 0;
+  for (const row of summary.counts) {
+    totals[row._id] = row.count;
+    total += row.count;
+    overdue += row.overdue;
+  }
+  const upcoming = summary.upcoming.length
+    ? await enrich(summary.upcoming, wedding)
+    : [];
+  return {
+    total,
+    totals,
+    overdue,
+    percent: !total
+      ? 0
+      : totals.COMPLETED === total
+        ? 100
+        : Math.min(99, Math.round((totals.COMPLETED * 100) / total)),
+    upcoming: upcoming.map(
+      ({ id, title, assignee, dueAt, priority, status }) => {
+        const days = today
+          .toPlainDate()
+          .until(
+            Temporal.Instant.from(dueAt!)
+              .toZonedDateTimeISO(wedding.timezone)
+              .toPlainDate(),
+          ).days;
+        return {
+          id,
+          title,
+          assignee,
+          priority,
+          status,
+          when:
+            days === 0
+              ? "Today"
+              : days === 1
+                ? "Tomorrow"
+                : "In " + days + " days",
+        };
+      },
+    ),
+  };
+}
 export async function lockWedding(
   user: PublicUser,
   weddingId: string,

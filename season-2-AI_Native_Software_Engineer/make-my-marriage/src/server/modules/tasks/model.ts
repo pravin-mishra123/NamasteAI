@@ -34,6 +34,8 @@ const schema = new Schema(
     },
     idempotencyKey: { type: String, required: true },
     requestHash: { type: String, required: true },
+    starterId: String,
+    starterBatch: String,
   },
   { strict: "throw", timestamps: true },
 );
@@ -41,6 +43,10 @@ schema.index({ weddingId: 1, createdAt: -1, _id: -1 });
 schema.index({ weddingId: 1, eventId: 1 });
 schema.index({ weddingId: 1, assigneeId: 1, status: 1, dueAt: 1 });
 schema.index({ weddingId: 1, status: 1, dueAt: 1 });
+schema.index(
+  { weddingId: 1, starterId: 1 },
+  { unique: true, partialFilterExpression: { starterId: { $type: "string" } } },
+);
 schema.index(
   { weddingId: 1, "createdBy.userId": 1, idempotencyKey: 1 },
   {
@@ -51,3 +57,22 @@ schema.index(
 export type TaskRecord = InferSchemaType<typeof schema>;
 export const Task: Model<TaskRecord> =
   models.Task ?? model("Task", schema, "tasks");
+
+const receiptSchema = new Schema(
+  {
+    weddingId: { type: id, required: true },
+    userId: { type: id, required: true },
+    idempotencyKey: { type: String, required: true },
+    requestHash: { type: String, required: true },
+    added: [String],
+    alreadyAdded: [String],
+  },
+  { strict: "throw", timestamps: true },
+);
+receiptSchema.index(
+  { weddingId: 1, userId: 1, idempotencyKey: 1 },
+  { unique: true },
+);
+export const StarterReceipt: Model<InferSchemaType<typeof receiptSchema>> =
+  models.StarterReceipt ??
+  model("StarterReceipt", receiptSchema, "taskStarterReceipts");
