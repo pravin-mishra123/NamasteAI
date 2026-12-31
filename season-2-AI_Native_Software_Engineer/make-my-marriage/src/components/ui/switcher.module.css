@@ -1,0 +1,36 @@
+.switcher {
+  display: flex;
+  align-items: center;
+  background: #f2edeb;
+  padding: 4px;
+  border-radius: 11px;
+  gap: 4px;
+}
+.switcher > :is(a, button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 8px;
+  padding: 9px 13px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.switcher > :is([aria-current="page"], [aria-pressed="true"]) {
+  color: white;
+  background: var(--primary);
+  box-shadow: 0 1px 3px #27151d22;
+}
+@media (max-width: 639px) {
+  .switcher {
+    width: 100%;
+  }
+  .switcher > :is(a, button) {
+    flex: 1;
+    min-height: 44px;
+    font-size: 13px;
+    padding-inline: 3px;
+  }
+}

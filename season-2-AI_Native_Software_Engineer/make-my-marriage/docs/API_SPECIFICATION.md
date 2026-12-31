@@ -240,6 +240,14 @@ counts otherwise. Input: none. Output: no body.
 
 ### 06 Tasks
 
+Phase 4 uses the same task records and revision-checked PATCH route for
+board moves. The organizer page accepts layout=list or board and an optional
+column (TODO, IN_PROGRESS or COMPLETED). These are presentation preferences.
+The server-rendered board includes all matching tasks in the selected sort
+order. GET /api/v1/tasks remains paginated even with layout=board.
+Moving a completed task requires reopening to IN_PROGRESS. There is no
+manual rank or same-column reorder.
+
 Phase 3 GET accepts q (literal title/description, up to 120 characters),
 view=mine, comma-separated status, priority and categoryId, single assigneeId
 and eventId, due (overdue, today, upcoming, none), and sort (newest, oldest,

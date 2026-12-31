@@ -27,6 +27,7 @@ import { GET, POST } from "@/app/api/v1/events/route";
 import { GET as tasks, POST as createTask } from "@/app/api/v1/tasks/route";
 import {
   taskCategories,
+  listTasks,
   deadline,
   isOverdue,
 } from "@/server/modules/tasks/service";
@@ -890,6 +891,19 @@ test("category lifecycle and combined task filters stay scoped and preserve arch
     ),
   ).toHaveLength(1);
   expect(await list("view=mine&assigneeId=none")).toHaveLength(1);
+  const wedding = (await currentWedding(me))!;
+  const query = { page: 2, limit: 1, layout: "board", sort: "high" } as const;
+  const board = await listTasks(wedding, query, me.id, true);
+  expect(board.pagination.total).toBe(2);
+  expect(board.data.map((t) => t.title)).toEqual(["Accessories", "Florist"]);
+  expect(
+    (
+      await listTasks(wedding, { ...query, view: "mine" }, me.id, true)
+    ).data.map((t) => t.title),
+  ).toEqual(["Accessories"]);
+  expect(await list("layout=board&sort=high&limit=1&page=2")).toMatchObject([
+    { title: "Florist" },
+  ]);
   expect(
     await list("due=none&assigneeId=none&eventId=none&categoryId=none"),
   ).toMatchObject([{ title: "Florist" }]);

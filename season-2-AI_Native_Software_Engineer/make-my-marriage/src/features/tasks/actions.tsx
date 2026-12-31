@@ -10,6 +10,7 @@ import {
   Pencil,
   RotateCcw,
   Trash2,
+  ArrowRightLeft,
 } from "lucide-react";
 import {
   priorityNames,
@@ -17,6 +18,7 @@ import {
   taskPath,
   taskTag,
   type TaskPatch,
+  type TaskStatus,
 } from "@/lib/contracts/tasks";
 import type { TaskData } from "@/server/modules/tasks/service";
 import { redirectAfterSessionEnd } from "../auth/session-sync";
@@ -33,12 +35,14 @@ export function TaskActions({
   weddingId,
   page,
   details = false,
+  onMove,
 }: {
   task: TaskData;
   current: string;
   weddingId: string;
   page: import("@/lib/contracts/tasks").Browse;
   details?: boolean;
+  onMove?: (target?: TaskStatus) => void;
 }) {
   const [confirmation, setConfirmation] = useState<{
     action: Action;
@@ -181,10 +185,26 @@ export function TaskActions({
                 },
               ]
             : []),
+          ...(onMove && !done
+            ? [
+                {
+                  name: "Move to",
+                  icon: <ArrowRightLeft />,
+                  run: () => {
+                    setSheet(undefined);
+                    onMove();
+                  },
+                },
+              ]
+            : []),
           {
             name: states[primary][1],
             icon: done ? <RotateCcw /> : <CheckCircle2 />,
-            run: () => choose(primary),
+            run: () => {
+              if (!onMove) return choose(primary);
+              setSheet(undefined);
+              onMove(done ? "IN_PROGRESS" : "COMPLETED");
+            },
           },
           {
             name: "Delete Task",

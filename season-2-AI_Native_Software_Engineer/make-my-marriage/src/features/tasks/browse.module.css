@@ -1,4 +1,3 @@
-.tabs,
 .tools,
 .chips,
 .tools > * {
@@ -8,24 +7,6 @@
   font-size: 14px;
   font-weight: 500;
 }
-.tabs {
-  background: #f1ebe7;
-  border-radius: 12px;
-  padding: 4px;
-  width: fit-content;
-  gap: 4px;
-}
-.tabs button {
-  min-height: 42px;
-  padding: 0 22px;
-  border-radius: 9px;
-}
-.tabs [aria-pressed="true"] {
-  background: white;
-  color: var(--primary);
-  box-shadow: 0 1px 5px #47262619;
-}
-.tabs button,
 .tools button,
 .chips button,
 .groups label,
@@ -181,12 +162,10 @@
   }
 }
 @media (max-width: 639px) {
-  .tabs,
   .filter.filter,
   .sort.sort {
     width: 100%;
   }
-  .tabs button,
   .tools > button {
     flex: 1;
   }
@@ -242,8 +221,7 @@
   flex-shrink: 0;
 }
 @media (max-width: 639px) {
-  .tools > button,
-  .tabs button {
+  .tools > button {
     padding-inline: 8px;
     min-height: 44px;
   }

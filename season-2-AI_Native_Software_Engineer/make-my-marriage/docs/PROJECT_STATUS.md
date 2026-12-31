@@ -19,9 +19,12 @@ remains pending. Publication controls eligibility for the future wedding
 website. **Cloudflare R2 migration is required before production.** See
 [the migration checklist](#cloudflare-r2-migration-required-before-production).
 
-Tasks & Checklist Phases 1 through 3 are complete. Organizers can open,
+Tasks & Checklist Phases 1 through 4 are complete. Organizers can open,
 edit, complete, reopen and delete tasks. They can also search, filter
 and sort All Tasks or My Tasks and manage custom categories.
+Organizers can switch between List View and the
+[Kanban board](http://localhost:3000/tasks?layout=board) and drag cards
+between statuses. Dashboard totals and starter checklists are planned for Phase 5.
 Phase 1 review and QA fixes cover production indexes, account switching, responsive card
 layouts and returning to the original checklist page.
 Organizers can [browse tasks](http://localhost:3000/tasks) and
@@ -567,3 +570,42 @@ Adding credentials alone will not switch the storage provider.
 - The organizer approved Phase 3 after the archived category and selection
   limit fixes. Phase 4 covers the Kanban board and drag-and-drop status
   changes. Dashboard totals and starter checklists remain planned for Phase 5.
+
+## 2026-12-31 — Tasks & Checklist Phase 4
+
+- Located 75 Phase 4 Stitch frames and inspected representative desktop,
+  tablet and phone designs. Reused the existing organizer shell, checklist
+  toolbar, task records, dialogs and revision-checked updates.
+- List is the initial view. The switcher remembers each organizer’s choice
+  in the current browser. Board columns include all matching tasks across
+  list pages, with counts and the selected sort order. Same-column drops
+  leave the order unchanged.
+- Drag from the card body, title or handle, or use the action menu. Tablets
+  can scroll across columns. On phones, start horizontally to drag onto
+  status targets or use the movement sheet. Completion
+  and reopening require confirmation. Completed tasks reopen to In Progress.
+- Board queries return individual rows and derive counts without packing
+  the checklist into one MongoDB document. Failed moves queue by task for
+  independent retry or dismissal. Applying filters resets pagination.
+- Isolated Chrome checks with simulated saves covered dragging from titles
+  and descriptions, two concurrent failures, retry and filter navigation
+  from page 3. At 412 × 924 with touch emulation, a horizontal drag opened
+  completion confirmation. The reopen button and toast fit the viewport.
+- Formatting, lint, type checking, 51 unit tests, 36 integration tests
+  and the production build passed. Signed-out board access redirected to
+  login. Isolated Chrome checks with simulated requests at 1440 × 1024,
+  768 × 1024 and 412 × 924 covered pointer or menu movement, revision
+  conflicts and offline retry. Mobile checks included cancelling completion.
+- All Tasks / My Tasks and List View / Board View share the Events switch
+  styles. Chrome checks at 1366, 768, 412 and 320 pixels confirmed matching
+  active colors and heights without overflow.
+- Phase 4 approved after review and manual QA fixes. Physical touch gestures,
+  cross-session persistence and concurrent signed-in edits were not
+  independently verified in the final browser checks.
+
+## 2026-12-31 — Sign-in reliability
+
+- Reuse the MongoDB client after missed heartbeats so transaction sessions
+  and models stay on the same connection. A regression test simulates a
+  missed heartbeat. Signup, login and session lookup passed against the
+  local server. The temporary account and its sessions were removed.

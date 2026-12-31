@@ -1,5 +1,5 @@
 import "server-only";
-import { Types } from "mongoose";
+import { Types, type PipelineStage } from "mongoose";
 import { Temporal } from "@js-temporal/polyfill";
 import type { TaskQuery } from "@/lib/contracts/tasks";
 import type { WeddingData } from "@/lib/contracts/wedding";
@@ -32,6 +32,7 @@ export async function searchTasks(
   wedding: WeddingData,
   userId: string,
   q: TaskQuery,
+  allMatches = false,
 ) {
   const { page, limit, sort = "newest" } = q;
   const match: Record<string, unknown> = {
@@ -82,15 +83,25 @@ export async function searchTasks(
     order.title = sort === "az" ? 1 : -1;
   order.createdAt = sort === "oldest" ? 1 : -1;
   order._id = order.createdAt;
-  const pipeline = Task.aggregate<{
-    data: (TaskRecord & { _id: Types.ObjectId })[];
+  type Row = TaskRecord & { _id: Types.ObjectId };
+  const stages: PipelineStage[] = [{ $match: match }];
+  if (Object.keys(computed).length) stages.push({ $addFields: computed });
+  stages.push({ $sort: order });
+  const options = order.title
+    ? { collation: { locale: "en", strength: 2 } }
+    : {};
+  if (allMatches) {
+    const rows = await Task.aggregate<Row>(stages).option(options);
+    return { rows, total: rows.length };
+  }
+  const [result] = await Task.aggregate<{
+    data: Row[];
     count: { total: number }[];
-  }>().match(match);
-  if (Object.keys(computed).length) pipeline.addFields(computed);
-  if (order.title) pipeline.collation({ locale: "en", strength: 2 });
-  const [result] = await pipeline.sort(order).facet({
-    data: [{ $skip: (page - 1) * limit }, { $limit: limit }],
-    count: [{ $count: "total" }],
-  });
+  }>(stages)
+    .option(options)
+    .facet({
+      data: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+      count: [{ $count: "total" }],
+    });
   return { rows: result.data, total: result.count[0]?.total ?? 0 };
 }

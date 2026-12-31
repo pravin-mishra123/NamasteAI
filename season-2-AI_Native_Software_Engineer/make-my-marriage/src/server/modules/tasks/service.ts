@@ -100,9 +100,10 @@ export async function listTasks(
   wedding: WeddingData,
   query: TaskQuery,
   userId: string,
+  allMatches = false,
 ) {
   const { page, limit } = query;
-  const { rows, total } = await searchTasks(wedding, userId, query);
+  const { rows, total } = await searchTasks(wedding, userId, query, allMatches);
   const data = await enrich(rows, wedding);
   return {
     data,

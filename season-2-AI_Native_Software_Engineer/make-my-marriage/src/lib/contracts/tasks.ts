@@ -77,6 +77,8 @@ function multi(schema: z.ZodType<string, string>) {
     .optional();
 }
 export const taskQuery = z.strictObject({
+  layout: z.enum(["list", "board"]).optional(),
+  column: z.enum(["TODO", "IN_PROGRESS", "COMPLETED"]).optional(),
   q: z.string().trim().max(120).optional(),
   view: z.enum(["mine", "all"]).optional(),
   status: multi(z.enum(["TODO", "IN_PROGRESS", "COMPLETED"])),
@@ -92,6 +94,21 @@ export const taskQuery = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(10),
 });
 export type TaskQuery = z.output<typeof taskQuery>;
+export type TaskStatus = keyof typeof statusNames;
+export const boardColumns = Object.keys(statusNames) as TaskStatus[];
+export function movement(from: TaskStatus, to: TaskStatus) {
+  if (from === to) return "unchanged";
+  if (from === "COMPLETED")
+    return to === "IN_PROGRESS" ? "reopen" : "restricted";
+  return to === "COMPLETED" ? "complete" : "direct";
+}
+export function matchesStatus(query: TaskQuery, status: TaskStatus) {
+  return (
+    (!query.status || query.status.split(",").includes(status)) &&
+    !(query.due === "overdue" && status === "COMPLETED")
+  );
+}
+export const layoutKey = (id: string) => "mmm-task-layout-" + id;
 export type Option = { id: string; name: string; isDefault?: boolean };
 export type Browse = number | TaskQuery;
 export function taskPath(path: string, context: Browse) {

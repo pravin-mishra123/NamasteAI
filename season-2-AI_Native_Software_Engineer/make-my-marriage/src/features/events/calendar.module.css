@@ -5,8 +5,6 @@
 .zone,
 .add,
 .emptyMonth,
-.switcher,
-.switcher a,
 .item div,
 .item p,
 .mobile button:first-child {
@@ -20,26 +18,6 @@
 }
 .header > div {
   margin-right: auto;
-}
-.switcher {
-  background: #f2edeb;
-  padding: 4px;
-  border-radius: 11px;
-  gap: 4px;
-}
-.switcher a {
-  border-radius: 8px;
-  padding: 9px 13px;
-  font-size: 14px;
-  font-weight: 500;
-  gap: 7px;
-  justify-content: center;
-  color: var(--muted-foreground);
-}
-.switcher a[aria-current] {
-  color: white;
-  background: var(--primary);
-  box-shadow: 0 1px 3px #27151d22;
 }
 .calendar,
 .emptyMonth,
@@ -377,14 +355,8 @@
     font-size: 13px;
     padding: 10px;
   }
-  .switcher {
+  .header > nav {
     order: 3;
-    width: 100%;
-  }
-  .switcher a {
-    flex: 1;
-    font-size: 13px;
-    padding-inline: 3px;
   }
   .calendar,
   .notice,

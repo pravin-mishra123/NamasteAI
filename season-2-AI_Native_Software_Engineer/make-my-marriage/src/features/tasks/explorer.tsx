@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import controls from "@/components/ui/switcher.module.css";
 import {
   Search,
   SlidersHorizontal,
@@ -17,9 +18,13 @@ import {
   X,
   Check,
   ClipboardList,
+  UserRound,
+  Columns3,
+  List,
 } from "lucide-react";
 import {
   taskPath,
+  layoutKey,
   maxFilterSelections,
   sortNames,
   dueNames,
@@ -145,14 +150,15 @@ export function Explorer({
           name: names[field][id] ?? "Unavailable",
         })),
   );
-  function go(change: Partial<TaskQuery>, search = text) {
+  function go(change: Partial<TaskQuery>, search = text, page = 1) {
     clearTimeout(timer.current);
     show(undefined);
     const next = {
       ...query,
       ...change,
+      column: undefined,
       q: search.trim() || undefined,
-      page: 1,
+      page,
     };
     if (next.view === "mine") next.assigneeId = undefined;
     start(() => {
@@ -177,6 +183,7 @@ export function Explorer({
     show("filter");
   }
   const sorted = query.sort ?? "newest";
+  const board = query.layout === "board";
   const navigation =
     text.trim() === (query.q ?? "")
       ? query
@@ -197,19 +204,66 @@ export function Explorer({
           Add Task
         </a>
       </header>
-      <div className={s.tabs}>
-        {(["all", "mine"] as const).map((view) => (
-          <button
-            key={view}
-            aria-pressed={mine === (view === "mine")}
-            onClick={() => {
-              if (mine !== (view === "mine"))
-                go({ view, assigneeId: undefined });
-            }}
-          >
-            {view === "all" ? "All Tasks" : "My Tasks"}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className={controls.switcher} role="group" aria-label="Task scope">
+          {(["all", "mine"] as const).map((view) => (
+            <button
+              key={view}
+              aria-pressed={mine === (view === "mine")}
+              onClick={() => {
+                if (mine !== (view === "mine"))
+                  go({ view, assigneeId: undefined });
+              }}
+            >
+              {view === "all" ? (
+                <ClipboardList size={17} />
+              ) : (
+                <UserRound size={17} />
+              )}
+              {view === "all" ? "All Tasks" : "My Tasks"}
+            </button>
+          ))}
+        </div>
+        <div
+          className={controls.switcher}
+          role="group"
+          aria-label="Task layout"
+        >
+          {(["list", "board"] as const).map((layout) => (
+            <button
+              key={layout}
+              aria-pressed={board === (layout === "board")}
+              onClick={() => {
+                try {
+                  document.cookie =
+                    layoutKey(current) +
+                    "=" +
+                    layout +
+                    "; Path=/tasks; Max-Age=31536000; SameSite=Lax";
+                } catch {
+                  // The explicit URL still works when cookies cannot be written.
+                }
+                go(
+                  { layout },
+                  text,
+                  text.trim() === (query.q ?? "") ? query.page : 1,
+                );
+              }}
+            >
+              {layout === "list" ? (
+                <>
+                  <List size={17} />
+                  List View
+                </>
+              ) : (
+                <>
+                  <Columns3 size={17} />
+                  Board View
+                </>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
       <div className={s.tools}>
         <form
@@ -415,10 +469,21 @@ export function Explorer({
           <div
             role="status"
             aria-label="Loading tasks"
-            className="animate-pulse space-y-3"
+            className={
+              board
+                ? "grid animate-pulse gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                : "animate-pulse space-y-3"
+            }
           >
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-24 rounded-xl border bg-white" />
+              <div
+                key={i}
+                className={
+                  board
+                    ? "hidden h-72 rounded-xl border bg-white first:block sm:block sm:last:hidden lg:last:block"
+                    : "h-24 rounded-xl border bg-white"
+                }
+              />
             ))}
           </div>
         ) : total === undefined || !choices || !categories ? (
@@ -456,7 +521,8 @@ export function Explorer({
                   </button>
                   <button onClick={openFilters}>Edit Filters</button>
                 </>
-              ) : query.q ? (
+              ) : null}
+              {query.q ? (
                 <button
                   className={ui.primary}
                   onClick={() => {
@@ -467,12 +533,14 @@ export function Explorer({
                   Clear Search
                 </button>
               ) : (
-                <button
-                  className={ui.primary}
-                  onClick={() => go({ view: "all" })}
-                >
-                  View All Tasks
-                </button>
+                !chips.length && (
+                  <button
+                    className={ui.primary}
+                    onClick={() => go({ view: "all" })}
+                  >
+                    View All Tasks
+                  </button>
+                )
               )}
             </div>
           </section>

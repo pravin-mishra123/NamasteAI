@@ -1,5 +1,7 @@
 import {
   browse,
+  movement,
+  matchesStatus,
   taskPath,
   taskQuery,
   maxFilterSelections,
@@ -14,6 +16,33 @@ import { CreateTask } from "@/features/tasks/create-task";
 import { TaskList } from "@/features/tasks/list";
 
 const viewer = { current: "me", timezone: "Asia/Kolkata" };
+test("board transitions require confirmation for completion and reopening", () => {
+  for (const status of ["TODO", "IN_PROGRESS", "COMPLETED"] as const)
+    expect(movement(status, status)).toBe("unchanged");
+  expect(movement("TODO", "IN_PROGRESS")).toBe("direct");
+  expect(movement("IN_PROGRESS", "TODO")).toBe("direct");
+  expect(movement("TODO", "COMPLETED")).toBe("complete");
+  expect(movement("IN_PROGRESS", "COMPLETED")).toBe("complete");
+  expect(movement("COMPLETED", "IN_PROGRESS")).toBe("reopen");
+  expect(movement("COMPLETED", "TODO")).toBe("restricted");
+});
+test("board navigation preserves the list context and checks filtered destinations", () => {
+  const query = taskQuery.parse({
+    layout: "board",
+    column: "IN_PROGRESS",
+    status: "TODO,IN_PROGRESS",
+    q: "Rings",
+    view: "mine",
+    sort: "low",
+    page: 3,
+  });
+  const url = new URL(taskPath("/tasks/abc/edit", query), "http://localhost");
+  expect(browse(Object.fromEntries(url.searchParams))).toEqual(query);
+  expect(matchesStatus(query, "COMPLETED")).toBe(false);
+  expect(matchesStatus(query, "TODO")).toBe(true);
+  expect(matchesStatus(browse({ due: "overdue" }), "COMPLETED")).toBe(false);
+  expect(taskQuery.safeParse({ layout: "other" }).success).toBe(false);
+});
 test("category filter preserves the full selection at the limit and counts Uncategorized", () => {
   const ids = Array.from({ length: maxFilterSelections }, (_, i) =>
     i.toString(16).padStart(24, "0"),

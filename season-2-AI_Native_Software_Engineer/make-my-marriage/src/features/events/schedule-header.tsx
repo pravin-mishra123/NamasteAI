@@ -1,4 +1,5 @@
 import Link from "next/link";
+import controls from "@/components/ui/switcher.module.css";
 import { CalendarDays, List, Plus } from "lucide-react";
 import { eventUrl } from "./time";
 import { calendarUrl } from "./calendar-links";
@@ -29,7 +30,7 @@ export function ScheduleHeader({
           Plan and coordinate every ceremony, venue, and schedule.
         </p>
       </div>
-      <nav aria-label="Schedule view" className={ui.switcher}>
+      <nav aria-label="Schedule view" className={controls.switcher}>
         <Link
           href={eventUrl(query, status, {
             calendarDate: calendar ? date : undefined,
