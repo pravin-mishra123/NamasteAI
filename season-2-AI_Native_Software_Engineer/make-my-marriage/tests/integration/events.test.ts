@@ -1,4 +1,13 @@
 import {
+  GET as listCategories,
+  POST as addCategory,
+} from "@/app/api/v1/categories/route";
+import {
+  GET as getCategory,
+  PATCH as renameCategory,
+  DELETE as archiveCategory,
+} from "@/app/api/v1/categories/[id]/route";
+import {
   GET as taskDetail,
   PATCH as patchTask,
   DELETE as deleteTask,
@@ -802,3 +811,135 @@ test("literal search, computed completion, cancellation and deletion with scoped
   expect((await item(data.id)).status).toBe(404);
   expect((await add({ name: "Music [Live]" }, origin, key)).status).toBe(409);
 });
+test("category lifecycle and combined task filters stay scoped and preserve archived labels", async () => {
+  const other = await organizer("other-filter@example.com");
+  const owner = await organizer("filter-owner@example.com");
+  const me = (await findAccount(owner.token))!;
+  const headers = {
+    origin,
+    "Content-Type": "application/json",
+    "X-Expected-Account-Id": me.id,
+    "X-Expected-Wedding-Id": owner.id,
+  };
+  const url = origin + "/api/v1/categories";
+  const addName = (name: string) =>
+    addCategory(
+      new Request(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ kind: "TASK", name }),
+      }),
+    );
+  const item = (id: string, tag?: string, name?: string) => {
+    const method =
+      tag === undefined ? "GET" : name === undefined ? "DELETE" : "PATCH";
+    return (
+      method === "GET"
+        ? getCategory
+        : method === "DELETE"
+          ? archiveCategory
+          : renameCategory
+    )(
+      new Request(url + "/" + id, {
+        method,
+        headers: { ...headers, "If-Match": tag ?? "" },
+        body: name === undefined ? undefined : JSON.stringify({ name }),
+      }),
+      { params: Promise.resolve({ id }) },
+    );
+  };
+  const created = await addName("  Bridal   Jewellery ");
+  expect(created.status).toBe(201);
+  const category = (await created.json()).data;
+  expect(category.name).toBe("Bridal Jewellery");
+  const tag = created.headers.get("etag")!;
+  expect((await addName("bridal jewellery")).status).toBe(409);
+  expect((await addName("  ")).status).toBe(400);
+  const defaults = await taskCategories(owner.id);
+  const locked = defaults.find((c) => c.isDefault)!;
+  expect((await item(locked.id, "tag")).status).toBe(403);
+  expect((await item(category.id, "", "New")).status).toBe(428);
+  const taskUrl = origin + "/api/v1/tasks";
+  const post = (body: object) =>
+    createTask(
+      new Request(taskUrl, {
+        method: "POST",
+        headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify(body),
+      }),
+    );
+  const list = async (q: string) =>
+    (await (await tasks(new Request(taskUrl + "?" + q))).json()).data;
+  expect((await post({ title: "Florist", priority: "LOW" })).status).toBe(201);
+  expect(
+    (
+      await post({
+        title: "Accessories",
+        description: "Confirm [Gold]",
+        priority: "HIGH",
+        assigneeId: me.id,
+        categoryId: category.id,
+        dueDate: "2020-02-12",
+      })
+    ).status,
+  ).toBe(201);
+  expect(
+    await list(
+      "view=mine&q=%5Bgold%5D&priority=HIGH,MEDIUM&status=TODO,IN_PROGRESS&due=overdue&categoryId=" +
+        category.id,
+    ),
+  ).toHaveLength(1);
+  expect(await list("view=mine&assigneeId=none")).toHaveLength(1);
+  expect(
+    await list("due=none&assigneeId=none&eventId=none&categoryId=none"),
+  ).toMatchObject([{ title: "Florist" }]);
+  for (const sort of ["earliest", "latest", "high", "az", "newest"])
+    expect((await list("sort=" + sort + "&limit=1"))[0].title).toBe(
+      "Accessories",
+    );
+  for (const sort of ["low", "za", "oldest"])
+    expect((await list("sort=" + sort + "&limit=1"))[0].title).toBe("Florist");
+  expect((await tasks(new Request(taskUrl + "?status=INVALID"))).status).toBe(
+    400,
+  );
+  const renamed = await item(category.id, tag, "Jewellery");
+  expect(renamed.status).toBe(200);
+  expect((await renamed.json()).data.count).toBe(1);
+  expect((await item(category.id, tag)).status).toBe(412);
+  token = other.token;
+  expect((await item(category.id)).status).toBe(404);
+  expect(await list("categoryId=" + category.id)).toHaveLength(0);
+  token = owner.token;
+  expect((await item(category.id, renamed.headers.get("etag")!)).status).toBe(
+    204,
+  );
+  expect((await list("view=mine"))[0].category).toBe("Jewellery");
+  const selected = "none," + category.id;
+  expect(await taskCategories(owner.id, selected)).toContainEqual(
+    expect.objectContaining({
+      id: category.id,
+      name: "Jewellery",
+      archived: true,
+    }),
+  );
+  for (const options of [
+    await taskCategories(owner.id),
+    await taskCategories(owner.id, locked.id),
+    await taskCategories(other.id, selected),
+  ]) {
+    expect(options.some((c) => c.id === category.id)).toBe(false);
+  }
+  expect(await list("categoryId=" + category.id)).toMatchObject([
+    { category: "Jewellery" },
+  ]);
+  expect(
+    (await post({ title: "Another", categoryId: category.id })).status,
+  ).toBe(422);
+  expect((await addName("JEWELLERY")).status).toBe(409);
+  const active = await listCategories(
+    new Request(url + "?kind=TASK&limit=100"),
+  );
+  expect((await active.json()).data).not.toContainEqual(
+    expect.objectContaining({ id: category.id }),
+  );
+}, 30000);

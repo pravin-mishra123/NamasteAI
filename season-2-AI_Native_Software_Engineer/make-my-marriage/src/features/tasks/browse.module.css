@@ -1,0 +1,264 @@
+.tabs,
+.tools,
+.chips,
+.tools > * {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.tabs {
+  background: #f1ebe7;
+  border-radius: 12px;
+  padding: 4px;
+  width: fit-content;
+  gap: 4px;
+}
+.tabs button {
+  min-height: 42px;
+  padding: 0 22px;
+  border-radius: 9px;
+}
+.tabs [aria-pressed="true"] {
+  background: white;
+  color: var(--primary);
+  box-shadow: 0 1px 5px #47262619;
+}
+.tabs button,
+.tools button,
+.chips button,
+.groups label,
+.sort button,
+.categories button {
+  cursor: pointer;
+}
+.tools,
+.chips {
+  flex-wrap: wrap;
+  margin-block: 18px;
+}
+.tools > * {
+  justify-content: center;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+}
+.tools form {
+  flex: 1 1 280px;
+  color: var(--muted-foreground);
+}
+.tools input {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  color: var(--foreground);
+  font-weight: 400;
+}
+.tools input::-webkit-search-cancel-button {
+  display: none;
+}
+.tools form:focus-within,
+.groups input:focus-visible {
+  outline: 2px solid var(--primary);
+}
+.tools b {
+  border-radius: 99px;
+  background: var(--primary);
+  color: white;
+  padding: 2px 7px;
+  font-size: 12px;
+}
+.tools a,
+.chips button,
+.categories a {
+  color: var(--primary);
+}
+.chips button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #f6eae9;
+  border-radius: 99px;
+  font-size: 13px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+.chips button:last-child {
+  background: none;
+  text-decoration: underline;
+}
+.filter.filter {
+  display: flex;
+  flex-direction: column;
+  width: min(530px, 96vw);
+  max-height: 88dvh;
+}
+.groups {
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 14px;
+  padding: 3px 12px 3px 3px;
+  accent-color: var(--primary);
+}
+.groups fieldset {
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+  min-width: 0;
+}
+.groups legend {
+  font-weight: 600;
+  padding-right: 10px;
+}
+.groups label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  overflow-wrap: anywhere;
+}
+.groups label:has(input:disabled) {
+  cursor: not-allowed;
+  color: var(--muted-foreground);
+}
+.groups input[type="search"],
+.name {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.groups input:not([type="search"]) {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.sort.sort {
+  width: min(350px, 95vw);
+}
+.sort button[aria-pressed="true"] {
+  color: var(--primary);
+  font-weight: 600;
+}
+.categories {
+  max-width: 960px;
+  margin: auto;
+}
+.categories section {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  margin-top: 24px;
+  padding: 22px;
+}
+.categories li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+  min-height: 60px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.categories li > span {
+  flex: 1;
+}
+.categories li > svg {
+  color: var(--primary);
+}
+.categories small {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .tools form {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 639px) {
+  .tabs,
+  .filter.filter,
+  .sort.sort {
+    width: 100%;
+  }
+  .tabs button,
+  .tools > button {
+    flex: 1;
+  }
+  .tools > a {
+    width: 100%;
+    background: none;
+    border: 0;
+  }
+  .groups label {
+    min-height: 44px;
+  }
+  .categories section {
+    padding: 16px;
+  }
+  .categories li {
+    gap: 8px;
+  }
+}
+.panel {
+  z-index: 60;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 14px 45px #37212822;
+  padding: 16px;
+  overflow: auto;
+  font-size: 14px;
+  max-width: calc(100vw - 28px);
+}
+.panel.panel.panel {
+  max-height: min(80dvh, var(--radix-popover-content-available-height));
+}
+.picker.picker {
+  display: flex;
+  flex-direction: column;
+  max-height: 80dvh;
+}
+.panel.picker {
+  width: max(300px, var(--radix-popover-trigger-width));
+}
+.groups {
+  min-height: 0;
+}
+.tools button,
+.tools a {
+  min-width: 0;
+}
+.chips button {
+  max-width: 100%;
+}
+.chips svg,
+.categories li > svg {
+  flex-shrink: 0;
+}
+@media (max-width: 639px) {
+  .tools > button,
+  .tabs button {
+    padding-inline: 8px;
+    min-height: 44px;
+  }
+  .chips button {
+    min-height: 44px;
+  }
+  .tools form {
+    padding-inline: 10px;
+  }
+  .tools form button {
+    min-height: 44px;
+    min-width: 32px;
+  }
+  .categories li button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

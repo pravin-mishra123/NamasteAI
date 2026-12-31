@@ -1,3 +1,10 @@
+import {
+  browse,
+  taskPath,
+  taskQuery,
+  maxFilterSelections,
+  categoryName,
+} from "@/lib/contracts/tasks";
 import { TaskActions } from "@/features/tasks/actions";
 import { roleName } from "@/features/events/coordinator";
 import type { TaskData } from "@/server/modules/tasks/service";
@@ -7,13 +14,31 @@ import { CreateTask } from "@/features/tasks/create-task";
 import { TaskList } from "@/features/tasks/list";
 
 const viewer = { current: "me", timezone: "Asia/Kolkata" };
+test("category filter preserves the full selection at the limit and counts Uncategorized", () => {
+  const ids = Array.from({ length: maxFilterSelections }, (_, i) =>
+    i.toString(16).padStart(24, "0"),
+  );
+  const query = taskQuery.parse({
+    q: "Gold",
+    status: "TODO",
+    categoryId: ids.join(","),
+  });
+  const url = new URL(taskPath("/tasks", query), "http://localhost");
+  expect(browse(Object.fromEntries(url.searchParams))).toEqual(query);
+  expect(
+    taskQuery.safeParse({ ...query, categoryId: ["none", ...ids].join(",") })
+      .success,
+  ).toBe(false);
+});
 function expectReturnLinks(html: string, path: string) {
   // Back and both breakpoint-specific Cancel links must share a destination.
   const links = Array.from(
     html.matchAll(/<a [^>]*href="([^"]+)"/g),
     (m) => m[1],
   );
-  expect(links).toEqual([path, path, path]);
+  expect(links.filter((link) => !link.startsWith("/tasks/categories"))).toEqual(
+    [path, path, path],
+  );
 }
 test("task assignee labels distinguish creator, co-admin and manager", () => {
   expect(roleName({ role: "ADMIN", isCreator: true })).toBe("Wedding Creator");
@@ -135,4 +160,46 @@ test("opening a completed task directly redirects to details on the original pag
       digest: expect.stringContaining("/tasks/" + sample.id + "?page=2;"),
     }),
   );
+});
+test("combined task filters survive navigation without contradictory assignees", () => {
+  const query = taskQuery.parse({
+    q: "  Gifts & flowers  ",
+    view: "mine",
+    assigneeId: "none",
+    sort: "high",
+    priority: "LOW,HIGH,LOW",
+    status: "TODO,IN_PROGRESS",
+    categoryId: "none",
+    page: 3,
+  });
+  const href = taskPath("/tasks/new", query);
+  const params = new URL(href, "http://localhost").searchParams;
+  expect(params.has("assigneeId")).toBe(false);
+  expect(browse(Object.fromEntries(params))).toEqual({
+    ...query,
+    assigneeId: undefined,
+    q: "Gifts & flowers",
+    priority: "LOW,HIGH",
+  });
+  expect(taskQuery.safeParse({ priority: "HIGH,unknown" }).success).toBe(false);
+  expect(taskQuery.safeParse({ categoryId: "bad" }).success).toBe(false);
+  expect(taskPath("/tasks", browse({ page: "-3" }))).toBe("/tasks");
+});
+test("task category names normalize whitespace and enforce the display limit", () => {
+  expect(categoryName.parse("  Bridal    gifts ")).toBe("Bridal gifts");
+  expect(categoryName.safeParse(" ".repeat(5)).success).toBe(false);
+  expect(categoryName.safeParse("a".repeat(81)).success).toBe(false);
+});
+test("editing a task keeps an archived category visible and preserves list filters", () => {
+  const html = renderToStaticMarkup(
+    <CreateTask
+      {...viewer}
+      weddingId="wedding"
+      initial={{ ...sample, categoryId: "abc", category: "Rituals" }}
+      categories={[]}
+      returnPage={browse({ view: "mine", sort: "high" })}
+    />,
+  );
+  expect(html).toContain("Rituals (archived)");
+  expect(html).toContain("?view=mine&amp;sort=high");
 });

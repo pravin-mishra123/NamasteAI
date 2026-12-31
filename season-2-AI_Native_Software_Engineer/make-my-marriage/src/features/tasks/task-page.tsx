@@ -6,7 +6,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { readTask, taskCategories } from "@/server/modules/tasks/service";
-import { taskPath, taskQuery } from "@/lib/contracts/tasks";
+import { taskPath, browse } from "@/lib/contracts/tasks";
 import { EventFrame, eventWorkspace } from "../events/frame";
 import { roleName } from "../events/coordinator";
 import { TaskActions } from "./actions";
@@ -15,7 +15,7 @@ import { CreateTask } from "./create-task";
 
 export type TaskRoute = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ page?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 export async function TaskPage({
   params,
@@ -24,8 +24,7 @@ export async function TaskPage({
 }: TaskRoute & { edit?: boolean }) {
   const { user, wedding } = await eventWorkspace();
   const { id } = await params;
-  const query = taskQuery.safeParse({ page: (await searchParams).page });
-  const page = query.success ? query.data.page : 1;
+  const page = browse(await searchParams);
   const task = await readTask(wedding, id);
   const back = taskPath("/tasks", page);
   const date = (value: string) =>

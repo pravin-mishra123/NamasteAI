@@ -1,6 +1,6 @@
 # Make My Marriage project status
 
-Last updated 2026-12-30
+Last updated 2026-12-31
 
 ## Current status
 
@@ -19,11 +19,10 @@ remains pending. Publication controls eligibility for the future wedding
 website. **Cloudflare R2 migration is required before production.** See
 [the migration checklist](#cloudflare-r2-migration-required-before-production).
 
-Tasks & Checklist Phases 1 and 2 are complete. Organizers can open,
-edit, complete, reopen and delete tasks. Phase 2 received organizer
-approval after review and QA fixes. Phase 3 is in design planning.
-Phase 1 review and QA
-fixes cover production indexes, account switching, responsive card
+Tasks & Checklist Phases 1 through 3 are complete. Organizers can open,
+edit, complete, reopen and delete tasks. They can also search, filter
+and sort All Tasks or My Tasks and manage custom categories.
+Phase 1 review and QA fixes cover production indexes, account switching, responsive card
 layouts and returning to the original checklist page.
 Organizers can [browse tasks](http://localhost:3000/tasks) and
 [create a task](http://localhost:3000/tasks/new).
@@ -537,3 +536,34 @@ Adding credentials alone will not switch the storage provider.
 - No Phase 3 task screens were identified in the Stitch project. Desktop,
   tablet and mobile designs are next. Development has not started.
 - Board view, dashboard totals and starter checklists remain separate work.
+
+## 2026-12-31 — Tasks & Checklist Phase 3
+
+- Identified 64 of 66 requested Stitch frames and reviewed representative
+  layouts. Adapted the mobile list from My Tasks and the tablet category
+  picker from desktop and mobile. Kept the shared organizer workspace,
+  navigation, task cards, forms and dialog styles.
+- Added All Tasks and My Tasks, literal title and description search,
+  eight sort orders and filters for status, priority, assignee, category,
+  event and wedding-local deadlines. Active chips and separate clear
+  actions let organizers refine results. List context travels with links
+  to details, editing, creation and category management.
+- Organizers can [manage task categories](http://localhost:3000/tasks/categories).
+  Default categories are protected. Custom names are unique within the
+  wedding's task categories, including archived names. Archiving keeps
+  existing links and removes the option from new assignments. Renaming
+  and archiving require the category revision.
+- Formatting, lint, type checking and the production build passed.
+  Isolated Chrome checks with synthetic data at 412 × 924, 768 × 1024
+  and 1440 × 1024 verified the toolbar, filters, sorting, My Tasks,
+  category selection and Add Category dialog. Signed-out requests to
+  My Tasks and Manage Categories redirected to login. The API returned 401.
+- Selected archived categories retain their names and an archived label
+  in the filter panel and chips. The picker explains its 100-selection
+  limit. Chrome checks at all three sizes verified swapping a selection
+  at the limit while preserving the search and status filter.
+- 49 unit and 35 integration tests passed, including combined filters,
+  category counts, stale changes, archived links and wedding isolation.
+- The organizer approved Phase 3 after the archived category and selection
+  limit fixes. Phase 4 covers the Kanban board and drag-and-drop status
+  changes. Dashboard totals and starter checklists remain planned for Phase 5.

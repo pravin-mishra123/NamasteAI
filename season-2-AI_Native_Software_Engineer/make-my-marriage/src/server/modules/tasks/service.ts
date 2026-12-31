@@ -16,6 +16,7 @@ import { User } from "../auth/models";
 import { coordinatorDirectory } from "../organizers/team";
 import { WeddingEvent } from "../events/model";
 import { clock, eventFilter } from "../events/schedule";
+import { searchTasks } from "./search";
 import { Task, type TaskRecord } from "./model";
 
 export function deadline(day: string, zone: string) {
@@ -49,7 +50,10 @@ function dto(t: TaskRecord & { _id: Types.ObjectId }, now: number) {
     overdue: isOverdue(t.status, t.dueAt, now),
   };
 }
-export async function taskCategories(weddingId: string) {
+export async function taskCategories(
+  weddingId: string,
+  selectedFilter?: TaskQuery["categoryId"],
+) {
   // Backfill defaults for weddings created before Tasks. Never revive archived rows.
   const existing = await Category.distinct("normalizedName", {
     weddingId,
@@ -72,25 +76,33 @@ export async function taskCategories(weddingId: string) {
         },
       })),
     );
-  const rows = await Category.find({ weddingId, kind: "TASK", archived: false })
-    .select("name")
+  // Only checklist filters can opt into archived records. "none" is not an ObjectId.
+  const selected =
+    selectedFilter?.split(",").filter((id) => id !== "none") ?? [];
+  const rows = await Category.find({
+    weddingId,
+    kind: "TASK",
+    ...(selected.length
+      ? { $or: [{ archived: false }, { _id: { $in: selected } }] }
+      : { archived: false }),
+  })
+    .select("name isDefault archived")
     .sort({ name: 1 })
     .lean();
-  return rows.map((c) => ({ id: String(c._id), name: c.name }));
+  return rows.map((c) => ({
+    id: String(c._id),
+    name: c.name,
+    isDefault: c.isDefault,
+    archived: c.archived,
+  }));
 }
 export async function listTasks(
   wedding: WeddingData,
-  { page, limit }: TaskQuery,
+  query: TaskQuery,
+  userId: string,
 ) {
-  const weddingId = wedding.id;
-  const [rows, total] = await Promise.all([
-    Task.find({ weddingId, deletedAt: null })
-      .sort({ createdAt: -1, _id: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean(),
-    Task.countDocuments({ weddingId, deletedAt: null }),
-  ]);
+  const { page, limit } = query;
+  const { rows, total } = await searchTasks(wedding, userId, query);
   const data = await enrich(rows, wedding);
   return {
     data,
@@ -186,7 +198,7 @@ export async function readTask(wedding: WeddingData, id: string) {
   return row ? (await enrich([row], wedding))[0] : null;
 }
 export type TaskData = NonNullable<Awaited<ReturnType<typeof readTask>>>;
-async function lockWedding(
+export async function lockWedding(
   user: PublicUser,
   weddingId: string,
   session: mongoose.ClientSession,

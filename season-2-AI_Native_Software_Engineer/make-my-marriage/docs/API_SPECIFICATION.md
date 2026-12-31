@@ -240,6 +240,16 @@ counts otherwise. Input: none. Output: no body.
 
 ### 06 Tasks
 
+Phase 3 GET accepts q (literal title/description, up to 120 characters),
+view=mine, comma-separated status, priority and categoryId, single assigneeId
+and eventId, due (overdue, today, upcoming, none), and sort (newest, oldest,
+earliest, latest, high, low, az, za). Use none for missing links and me for
+the signed-in assignee. My Tasks takes precedence over assigneeId.
+Upcoming starts tomorrow in the wedding zone. Undated tasks sort last by date.
+The category filter accepts up to 100 selections, including `none`.
+Selected archived categories remain filterable for historical tasks.
+They cannot be assigned to new tasks or added to existing tasks.
+
 Phase 1 lists newest first (page starts at 1, limit defaults to 10, maximum
 100). POST requires an Idempotency-Key scoped to the wedding and creator.
 Send X-Expected-Account-Id and X-Expected-Wedding-Id from the original form.
@@ -590,6 +600,12 @@ Creator-only deletion with password confirmation. Input: object (password, confi
 Queue authorized wedding export. Input: none. Output: JobReceipt.
 
 **GET /api/v1/categories** — O · 200
+
+Phase 3 supports TASK categories for wedding organizers. Use kind=TASK.
+Names are 1–80 characters after normalization. Default categories are
+protected. Archived names remain reserved and existing tasks keep their
+links. DELETE archives a custom category. Send the task account and wedding
+preconditions on writes and the category ETag in If-Match for rename/archive.
 
 List category records. Input: none. Output: array of Category. Pagination: page.
 

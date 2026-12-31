@@ -37,7 +37,7 @@ export function TaskActions({
   task: TaskData;
   current: string;
   weddingId: string;
-  page: number;
+  page: import("@/lib/contracts/tasks").Browse;
   details?: boolean;
 }) {
   const [confirmation, setConfirmation] = useState<{

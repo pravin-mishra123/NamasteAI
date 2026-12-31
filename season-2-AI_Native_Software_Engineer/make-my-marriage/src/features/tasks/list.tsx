@@ -1,5 +1,5 @@
 import { TaskActions } from "./actions";
-import { taskPath } from "@/lib/contracts/tasks";
+import { taskPath, type TaskQuery } from "@/lib/contracts/tasks";
 import Image from "next/image";
 import { Plus, Clock, ChevronLeft, ChevronRight } from "lucide-react";
 import { priorityNames, statusNames } from "@/lib/contracts/tasks";
@@ -10,17 +10,20 @@ import s from "./tasks.module.css";
 
 export function TaskList({
   data,
+  query,
   pagination,
   current,
   weddingId,
   timezone,
 }: Awaited<ReturnType<typeof listTasks>> & {
   current: string;
+  query?: TaskQuery;
   weddingId: string;
   timezone: string;
 }) {
   const { page, limit, total, totalPages } = pagination;
-  const createHref = page > 1 ? "/tasks/new?page=" + page : "/tasks/new";
+  const context = query ?? page;
+  const createHref = taskPath("/tasks/new", context);
   const date = new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "short",
@@ -30,19 +33,21 @@ export function TaskList({
   const start = (page - 1) * limit;
   return (
     <>
-      <Success />
-      <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1>Tasks &amp; Checklist</h1>
-          <p className="mt-1 text-muted-foreground">
-            Organize your wedding preparations and keep everyone on track.
-          </p>
-        </div>
-        <a href={createHref} className={ui.primary}>
-          <Plus size={18} />
-          Add Task
-        </a>
-      </header>
+      {!query && <Success />}
+      {!query && (
+        <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1>Tasks &amp; Checklist</h1>
+            <p className="mt-1 text-muted-foreground">
+              Organize your wedding preparations and keep everyone on track.
+            </p>
+          </div>
+          <a href={createHref} className={ui.primary}>
+            <Plus size={18} />
+            Add Task
+          </a>
+        </header>
+      )}
       {!total ? (
         <section className={ui.empty}>
           <Image
@@ -90,7 +95,7 @@ export function TaskList({
                   <th scope="row">
                     <a
                       className="hover:underline"
-                      href={taskPath("/tasks/" + t.id, page)}
+                      href={taskPath("/tasks/" + t.id, context)}
                     >
                       <strong>{t.title}</strong>
                     </a>
@@ -160,7 +165,7 @@ export function TaskList({
                     <TaskActions
                       current={current}
                       weddingId={weddingId}
-                      page={page}
+                      page={context}
                       task={t}
                     />
                   </td>
@@ -176,7 +181,11 @@ export function TaskList({
             <div>
               <a
                 aria-disabled={page === 1}
-                href={page > 1 ? "/tasks?page=" + (page - 1) : undefined}
+                href={
+                  page > 1
+                    ? taskPath("/tasks", { ...query, page: page - 1, limit })
+                    : undefined
+                }
               >
                 <ChevronLeft size={15} />
                 Previous
@@ -190,7 +199,9 @@ export function TaskList({
               <a
                 aria-disabled={page >= totalPages}
                 href={
-                  page < totalPages ? "/tasks?page=" + (page + 1) : undefined
+                  page < totalPages
+                    ? taskPath("/tasks", { ...query, page: page + 1, limit })
+                    : undefined
                 }
               >
                 Next

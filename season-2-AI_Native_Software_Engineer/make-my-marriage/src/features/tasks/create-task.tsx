@@ -14,13 +14,13 @@ import {
   taskCreate,
   priorities,
   priorityNames,
-  unavailable,
   type Option,
   type TaskInput,
 } from "@/lib/contracts/tasks";
 import { redirectAfterSessionEnd, sessionEnded } from "../auth/session-sync";
 import { useHydrated } from "../wedding/use-hydrated";
 import { CoordinatorPicker } from "../events/coordinator-picker";
+import { CategoryPicker } from "./category-picker";
 import { EventPicker } from "./event-picker";
 import { Modal } from "../events/modal";
 import ui from "../events/events.module.css";
@@ -40,7 +40,7 @@ export function CreateTask({
 }: {
   current: string;
   initial?: TaskData;
-  returnPage?: number;
+  returnPage?: import("@/lib/contracts/tasks").Browse;
   weddingId: string;
   timezone: string;
   categories: Option[];
@@ -202,7 +202,7 @@ export function CreateTask({
         leaving.current = true;
         return taskSuccess(
           task ? "Task updated successfully." : "Task created successfully.",
-          task ? listHref : "/tasks",
+          listHref,
         );
       }
       if (response.status === 422) {
@@ -308,32 +308,24 @@ export function CreateTask({
               />
             </label>
             <div className={ui.pair}>
-              <label className={ui.field}>
-                Category {optional}
-                <select
-                  id="categoryId"
-                  className="mt-1.5 block h-11 w-full rounded-[9px] border border-[#d9cece] bg-white px-3 font-normal"
-                  value={categoryId}
-                  onChange={(e) => {
-                    setCategory(e.target.value);
-                    setMissingCategory(false);
-                  }}
-                >
-                  <option value="">Uncategorized</option>
-                  {categories.map((c) => (
-                    <option
-                      key={c.id}
-                      value={c.id}
-                      disabled={missingCategory && c.id === categoryId}
-                    >
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                {missingCategory && (
-                  <small role="alert">{unavailable.categoryId}</small>
-                )}
-              </label>
+              <CategoryPicker
+                categories={categories}
+                value={categoryId}
+                original={
+                  task?.categoryId
+                    ? {
+                        id: task.categoryId,
+                        name: task.category ?? "Previous category",
+                      }
+                    : undefined
+                }
+                invalid={missingCategory}
+                change={(id) => {
+                  setCategory(id);
+                  setMissingCategory(false);
+                }}
+                manageHref={taskPath("/tasks/categories", returnPage)}
+              />
               <EventPicker
                 original={
                   task?.eventId && task.event

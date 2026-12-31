@@ -13,8 +13,8 @@ async function handle(request: Request) {
         Object.fromEntries(new URL(request.url).searchParams),
       );
       if (!query.success)
-        return fail(400, "VALIDATION_ERROR", "Invalid pagination.");
-      const result = await listTasks(wedding, query.data);
+        return fail(400, "VALIDATION_ERROR", "Invalid search or filters.");
+      const result = await listTasks(wedding, query.data, user.id);
       return list(result.data, result.pagination);
     }
     const key = request.headers.get("idempotency-key");
