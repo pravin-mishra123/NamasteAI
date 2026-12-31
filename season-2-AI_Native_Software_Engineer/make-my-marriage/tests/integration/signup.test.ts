@@ -29,6 +29,18 @@ afterAll(async () => {
   vi.unstubAllEnvs();
 }, 30000);
 const password = "my long test passphrase";
+test("a missed heartbeat does not replace the transaction client", async () => {
+  const client = mongoose.connection.getClient();
+  const state = vi
+    .spyOn(mongoose.connection, "readyState", "get")
+    .mockReturnValue(0);
+  try {
+    await Promise.all([connectDatabase(), connectDatabase()]);
+    expect(mongoose.connection.getClient()).toBe(client);
+  } finally {
+    state.mockRestore();
+  }
+});
 function request(email: string) {
   return POST(
     new Request(origin + "/api/v1/auth/signup", {
