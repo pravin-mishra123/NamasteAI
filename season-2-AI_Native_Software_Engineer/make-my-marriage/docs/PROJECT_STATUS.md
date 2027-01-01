@@ -32,6 +32,11 @@ layouts and returning to the original checklist page.
 Organizers can [browse tasks](http://localhost:3000/tasks) and
 [create a task](http://localhost:3000/tasks/new).
 
+Expense Management Phase 1 is complete. Organizers can
+[record actual spending](http://localhost:3000/expenses/new) and browse
+[expense history](http://localhost:3000/expenses) with wedding-wide totals.
+Phase 2 will cover expense details, editing and deletion.
+
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
 Signed-in visitors can continue setup or go directly to their dashboard.
 Organizers can [log in](http://localhost:3000/login), complete
@@ -641,3 +646,33 @@ Adding credentials alone will not switch the storage provider.
   39 integration tests and the production build passed.
 - Before production, run `npm run db:indexes` for the starter task and
   import receipt indexes. Physical-device verification remains pending.
+
+## 2027-01-01 — Expense Management Phase 1
+
+- Located 63 expense screens and the empty-state illustration in Stitch.
+  Reused the organizer shell, navigation, event picker and form styling.
+  The desktop table becomes expense cards on tablets and phones.
+- Expenses record a title, positive INR amount in integer paise, wedding
+  category, local date, payer, optional event and notes. The signed-in
+  organizer is recorded separately. Completed events are eligible for
+  historical payments. Cancelled events cannot receive new links.
+- The API checks account, wedding, membership and linked records. Retrying
+  the same submission returns the original expense. Totals cover every
+  page and preserve paise even beyond JavaScript's safe integer range.
+- Signed-in Chrome checks used a temporary database at 1440, 768, 412 and
+  320 pixels. Tested the empty state, validation, cancelling and continuing
+  edits, mobile event picker, a lost response after a successful save,
+  retry and the resulting single expense. Unit and integration tests cover
+  currency, isolation, duplicate submissions, pagination and index creation.
+- Phase 1 was approved after review and QA fixes. Responsive cards now
+  keep amounts on one line. After an uncertain save, organizers can retry
+  the original expense or confirm revised details using the same key.
+  Chrome checks confirmed that a lost response followed by an edited retry
+  left only the original payment.
+- The organizer header now links the wedding rings and brand name to the
+  homepage. Formatting, lint, type checking, 56 unit tests, 40 integration
+  tests and the production build passed.
+- Run `npm run db:indexes` before production. Physical-device checks
+  remain pending. Later phases cover details, edits and deletion,
+  search and categories, analytics, receipts and export. Vendor links await
+  Vendor Management. Receipt storage requires Cloudflare R2.

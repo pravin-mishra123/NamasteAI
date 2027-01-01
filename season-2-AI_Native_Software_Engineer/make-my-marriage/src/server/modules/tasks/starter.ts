@@ -5,7 +5,7 @@ import type { PublicUser } from "@/lib/contracts/auth";
 import { suggestions } from "@/lib/contracts/starter";
 import { Category } from "../wedding/models";
 import { StarterReceipt, Task } from "./model";
-import { lockWedding } from "./service";
+import { lockWedding } from "../wedding/lock";
 
 export async function importedIds(weddingId: string) {
   const rows = await Task.distinct("starterId", {

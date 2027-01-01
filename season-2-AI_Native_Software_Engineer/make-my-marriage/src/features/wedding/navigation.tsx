@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import type { PublicUser } from "@/lib/contracts/auth";
 import { Logout } from "@/features/auth/logout";
+import { Brand } from "@/components/brand";
 import styles from "./overview.module.css";
 
 const links = [
@@ -49,6 +50,7 @@ export function Navigation({
   summary,
   events = false,
   tasks = false,
+  expenses = false,
   organizers = false,
 }: {
   user: PublicUser;
@@ -56,6 +58,7 @@ export function Navigation({
   summary: string;
   events?: boolean;
   tasks?: boolean;
+  expenses?: boolean;
   organizers?: boolean;
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
@@ -88,30 +91,34 @@ export function Navigation({
       </div>
       <nav aria-label="Organizer" className="flex-1 space-y-1 px-3 py-4">
         {links.map(([Icon, label], i) =>
-          i < 3 || label === "Organizers" ? (
+          i < 4 || label === "Organizers" ? (
             <a
               key={label}
               href={
-                i === 2
-                  ? "/tasks"
-                  : label === "Organizers"
-                    ? "/organizers"
-                    : i === 0
-                      ? events || organizers || tasks
-                        ? "/dashboard"
-                        : "#overview"
-                      : "/events"
+                label === "Expenses"
+                  ? "/expenses"
+                  : i === 2
+                    ? "/tasks"
+                    : label === "Organizers"
+                      ? "/organizers"
+                      : i === 0
+                        ? events || organizers || tasks || expenses
+                          ? "/dashboard"
+                          : "#overview"
+                        : "/events"
               }
               onClick={() => drawer.current?.close()}
               aria-current={
                 label ===
-                (tasks
-                  ? "Tasks & Checklist"
-                  : organizers
-                    ? "Organizers"
-                    : events
-                      ? "Events"
-                      : "Overview")
+                (expenses
+                  ? "Expenses"
+                  : tasks
+                    ? "Tasks & Checklist"
+                    : organizers
+                      ? "Organizers"
+                      : events
+                        ? "Events"
+                        : "Overview")
                   ? "page"
                   : undefined
               }
@@ -167,7 +174,7 @@ export function Navigation({
         >
           <Menu size={22} />
         </button>
-        <span className={styles.brand}>Make My Marriage</span>
+        <Brand href="/" className={styles.brand} />
         <div
           className="ml-5 hidden flex-1 items-center gap-2 rounded-lg bg-[#f5f3f0] px-3 py-2.5 text-muted-foreground opacity-70 lg:flex"
           aria-disabled="true"
@@ -191,7 +198,7 @@ export function Navigation({
             <Plus size={16} />
             Quick Add
           </button>
-          <span className="grid size-8 place-items-center rounded-full bg-secondary text-xs font-semibold text-primary">
+          <span className="hidden size-8 place-items-center rounded-full bg-secondary text-xs font-semibold text-primary min-[390px]:grid">
             {initials}
           </span>
           <Logout

@@ -1,4 +1,4 @@
-import { taskAccess } from "@/server/http/task-access";
+import { organizerAccess } from "@/server/http/organizer-access";
 import { responses, readJson } from "@/server/http/json";
 import {
   taskPatch,
@@ -20,7 +20,7 @@ async function handle(
     return response;
   }
   try {
-    const access = await taskAccess(request, fail);
+    const access = await organizerAccess(request, fail);
     if (access instanceof Response) return access;
     const { user, wedding } = access;
     const { id } = await params;

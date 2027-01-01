@@ -17,12 +17,14 @@ export async function eventWorkspace() {
 }
 export function EventFrame({
   tasks = false,
+  expenses = false,
   user,
   wedding,
   children,
 }: Awaited<ReturnType<typeof eventWorkspace>> & {
   children: ReactNode;
   tasks?: boolean;
+  expenses?: boolean;
 }) {
   const date = new Date(wedding.weddingDate).toLocaleDateString("en-GB", {
     dateStyle: "long",
@@ -31,7 +33,8 @@ export function EventFrame({
   return (
     <div className={layout.layout}>
       <Navigation
-        events={!tasks}
+        events={!tasks && !expenses}
+        expenses={expenses}
         tasks={tasks}
         user={user}
         name={wedding.name}

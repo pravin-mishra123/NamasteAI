@@ -373,6 +373,11 @@ Actual expenditure only.
 
 **Rules:** No budget or unpaid fields. Preserve expense and vendor snapshot on vendor deletion; unlink vendorId. Validate receipt purpose and tenant.
 
+Phase 1 stores idempotencyKey and requestHash with the expense. A unique
+index on weddingId, createdBy.userId and idempotencyKey prevents duplicate
+submissions. The wedding expenseSequence serializes expense creation with
+membership and event changes. Sum integer paise as Decimal128 for exact totals.
+
 **Example**
 ```json
 {

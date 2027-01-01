@@ -32,6 +32,13 @@ import {
   isOverdue,
 } from "@/server/modules/tasks/service";
 import { Task } from "@/server/modules/tasks/model";
+import {
+  GET as expenses,
+  POST as saveExpense,
+} from "@/app/api/v1/expenses/route";
+import { expenseCategories } from "@/server/modules/expenses/service";
+import { Expense } from "@/server/modules/expenses/model";
+import { Category } from "@/server/modules/wedding/models";
 import { POST as importChecklist } from "@/app/api/v1/tasks/starter/route";
 import { importedIds } from "@/server/modules/tasks/starter";
 import { taskSummary } from "@/server/modules/tasks/service";
@@ -454,7 +461,7 @@ test("private covers follow event saves and publication is independent", async (
   expect((await read(last)).status).toBe(404);
 }, 30000);
 
-test("the deployment CLI creates every task index with auto-indexing disabled", async () => {
+test("the deployment CLI creates task and expense indexes with auto-indexing disabled", async () => {
   const name = "test_index_deployment";
   await promisify(execFile)(
     process.execPath,
@@ -466,6 +473,14 @@ test("the deployment CLI creates every task index with auto-indexing disabled", 
   const client = await mongoose.mongo.MongoClient.connect(db.getUri());
   try {
     const indexes = await client.db(name).collection("tasks").indexes();
+    expect(
+      await client.db(name).collection("expenses").indexes(),
+    ).toContainEqual(
+      expect.objectContaining({
+        key: { weddingId: 1, "createdBy.userId": 1, idempotencyKey: 1 },
+        unique: true,
+      }),
+    );
     expect(
       await client.db(name).collection("taskStarterReceipts").indexes(),
     ).toContainEqual(
@@ -490,6 +505,110 @@ test("the deployment CLI creates every task index with auto-indexing disabled", 
     await client.close();
   }
 }, 30000);
+
+test("expenses validate links and identity, protect retries and total every page exactly", async () => {
+  const endpoint = origin + "/api/v1/expenses";
+  const get = (q = "") => expenses(new Request(endpoint + q));
+  token = undefined;
+  expect((await get()).status).toBe(401);
+  const other = await organizer("expense-other@example.com");
+  const otherCategory = (await expenseCategories(other.id))[0];
+  const foreign = (await (await add()).json()).data;
+  const owner = await organizer("expense-owner@example.com");
+  const account = (await findAccount(owner.token))!;
+  const event = (await (await add()).json()).data;
+  const [category, archived] = await expenseCategories(owner.id);
+  await Category.updateOne(
+    { weddingId: owner.id, _id: archived.id },
+    { $set: { archived: true } },
+  );
+  const payload = {
+    title: "Venue fee",
+    paidBy: "Family member",
+    categoryId: category.id,
+    expenseDate: "2027-02-28",
+    amountPaise: 1000000,
+  };
+  const post = (
+    patch: object = {},
+    key: string = crypto.randomUUID(),
+    scope = owner.id,
+  ) =>
+    saveExpense(
+      new Request(endpoint, {
+        method: "POST",
+        headers: {
+          origin,
+          "Content-Type": "application/json",
+          "X-Expected-Account-Id": account.id,
+          "X-Expected-Wedding-Id": scope,
+          "Idempotency-Key": key,
+        },
+        body: JSON.stringify({ ...payload, ...patch }),
+      }),
+    );
+  expect((await post({}, crypto.randomUUID(), other.id)).status).toBe(412);
+  expect((await post({ amountPaise: -1 })).status).toBe(400);
+  for (const patch of [
+    { categoryId: otherCategory.id },
+    { categoryId: archived.id },
+    { eventId: foreign.id },
+    { categoryId: (await taskCategories(owner.id))[0].id },
+  ])
+    expect((await post(patch)).status).toBe(422);
+  expect((await (await get()).json()).pagination.totalPaise).toBe("0");
+  const key = crypto.randomUUID();
+  const responses = await Promise.all([
+    post({ eventId: event.id }, key),
+    post({ eventId: event.id }, key),
+  ]);
+  expect(responses.map((r) => r.status)).toEqual([201, 201]);
+  const [a, b] = await Promise.all(
+    responses.map(async (r) => (await r.json()).data),
+  );
+  expect(a).toEqual(b);
+  expect(a.createdBy).toBe("Organizer");
+  expect(a).not.toHaveProperty("requestHash");
+  // A lost response may be retried after the linked event becomes unavailable.
+  await WeddingEvent.updateOne(
+    { _id: event.id, weddingId: owner.id },
+    { $set: { status: "CANCELLED" } },
+  );
+  expect((await post({ eventId: event.id })).status).toBe(422);
+  expect((await (await post({ eventId: event.id }, key)).json()).data).toEqual(
+    a,
+  );
+  expect((await post({}, key)).status).toBe(409);
+  expect(await Expense.countDocuments({ weddingId: owner.id })).toBe(1);
+  expect((await post({ amountPaise: 50 }, key)).status).toBe(409);
+  expect(
+    (await post({ amountPaise: 500000, expenseDate: "2027-02-27" })).status,
+  ).toBe(201);
+  const page = await (await get("?limit=1")).json();
+  expect(page.pagination).toMatchObject({
+    total: 2,
+    totalPaise: "1500000",
+    totalPages: 2,
+  });
+  expect(page.data[0]).toMatchObject({
+    id: a.id,
+    event: event.name,
+    category: category.name,
+  });
+  expect(
+    (await (await get("?page=2&limit=1")).json()).data[0].amountPaise,
+  ).toBe(500000);
+  expect((await post({ amountPaise: Number.MAX_SAFE_INTEGER })).status).toBe(
+    201,
+  );
+  expect((await (await get()).json()).pagination.totalPaise).toBe(
+    "9007199256240991",
+  );
+  expect(await Expense.countDocuments({ weddingId: owner.id })).toBe(3);
+  token = other.token;
+  expect((await (await get()).json()).data).toEqual([]);
+  expect((await post()).status).toBe(412);
+});
 
 test("starter imports are scoped, atomic, repeatable and safe across overlapping selections", async () => {
   const first = await organizer("first-starter@example.com");

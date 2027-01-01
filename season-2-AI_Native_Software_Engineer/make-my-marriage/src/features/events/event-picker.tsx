@@ -4,11 +4,12 @@ import { Dialog, Popover } from "radix-ui";
 import { Check, CalendarDays, ChevronDown, X } from "lucide-react";
 import { subscribeToSessionChanges } from "../auth/session-sync";
 import { unavailable } from "@/lib/contracts/tasks";
-import ui from "../events/events.module.css";
+import ui from "./events.module.css";
 
 type Choice = { id: string; name: string; startsAt: string };
 export function EventPicker({
   timezone,
+  expense = false,
   original,
   value,
   change,
@@ -16,6 +17,7 @@ export function EventPicker({
   onMissing,
 }: {
   timezone: string;
+  expense?: boolean;
   original?: { id: string; name: string };
   value: string;
   change: (id: string) => void;
@@ -50,12 +52,16 @@ export function EventPicker({
       let page = 1;
       while (true) {
         const response = await fetch(
-          "/api/v1/events?status=UPCOMING&limit=100&page=" + page,
+          "/api/v1/events?" +
+            (expense ? "" : "status=UPCOMING&") +
+            "limit=100&page=" +
+            page,
           { cache: "no-store", signal },
         );
         if (!response.ok) throw Error();
         const { data, pagination } = await response.json();
-        for (const event of data) events.set(event.id, event);
+        for (const event of data)
+          if (event.status !== "CANCELLED") events.set(event.id, event);
         if (page >= pagination.totalPages) break;
         page++;
       }
@@ -68,7 +74,7 @@ export function EventPicker({
       if (!controller.signal.aborted) setError(true);
     });
     return () => controller.abort();
-  }, [attempt, invalid]);
+  }, [attempt, invalid, expense]);
   const selected =
     items?.find((item) => item.id === value) ??
     (original?.id === value ? original : undefined);
@@ -101,7 +107,9 @@ export function EventPicker({
       className="mt-1.5 flex min-h-11 w-full items-center gap-2 rounded-[9px] border border-[#d9cece] px-3 text-left font-normal wrap-anywhere aria-invalid:border-destructive"
     >
       <CalendarDays size={17} className="shrink-0 text-primary" />
-      {invalid ? "Event unavailable" : (selected?.name ?? "No event")}
+      {invalid
+        ? "Event unavailable"
+        : (selected?.name ?? (expense ? "No linked event" : "No event"))}
       <ChevronDown size={16} className="ml-auto shrink-0" />
     </button>
   );
@@ -129,7 +137,8 @@ export function EventPicker({
           aria-pressed={!value}
           onClick={() => choose("")}
         >
-          No event{!value && <Check size={16} />}
+          {expense ? "No linked event" : "No event"}
+          {!value && <Check size={16} />}
         </button>
         {choices?.map((item) => (
           <button
@@ -157,7 +166,9 @@ export function EventPicker({
                 ? "Loading events…"
                 : query
                   ? "No matching events."
-                  : "No events available. You can create this task without linking it to an event."}
+                  : expense
+                    ? "No events available. You can save without linking an event."
+                    : "No events available. You can create this task without linking it to an event."}
           </p>
         )}
       </div>
@@ -207,7 +218,13 @@ export function EventPicker({
         </Popover.Root>
       )}
       <small id="event-hint" role={invalid ? "alert" : undefined}>
-        {invalid ? unavailable.eventId : "Link this task to a wedding event."}
+        {expense
+          ? invalid
+            ? "This event is no longer available. Select another event or remove the link."
+            : "Link this expense to a wedding event."
+          : invalid
+            ? unavailable.eventId
+            : "Link this task to a wedding event."}
       </small>
       {error && (
         <small role="alert">

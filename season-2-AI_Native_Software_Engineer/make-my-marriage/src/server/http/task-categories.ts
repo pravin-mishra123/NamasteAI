@@ -7,7 +7,7 @@ import {
   type TaskCategory,
 } from "@/lib/contracts/tasks";
 import { categories, writeCategory } from "../modules/tasks/categories";
-import { taskAccess } from "./task-access";
+import { organizerAccess } from "./organizer-access";
 import { responses, readJson } from "./json";
 const create = z.strictObject({ kind: z.literal("TASK"), name: categoryName });
 const rename = create.pick({ name: true });
@@ -21,7 +21,7 @@ export async function categoryRequest(request: Request, id?: string) {
     return res;
   }
   try {
-    const access = await taskAccess(request, fail);
+    const access = await organizerAccess(request, fail);
     if (access instanceof Response) return access;
     const { wedding, user } = access;
     if (id !== undefined && !/^[0-9a-f]{24}$/.test(id)) return missing();

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { starterIds } from "@/lib/contracts/starter";
-import { taskAccess } from "@/server/http/task-access";
+import { organizerAccess } from "@/server/http/organizer-access";
 import { responses, readJson } from "@/server/http/json";
 import { importStarter } from "@/server/modules/tasks/starter";
 
@@ -14,7 +14,7 @@ const input = z.strictObject({
 export async function POST(request: Request) {
   const { ok, fail } = responses();
   try {
-    const access = await taskAccess(request, fail);
+    const access = await organizerAccess(request, fail);
     if (access instanceof Response) return access;
     const key = z.uuid().safeParse(request.headers.get("idempotency-key"));
     if (!key.success)

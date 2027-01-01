@@ -320,6 +320,19 @@ Seed optional checklist once. Input: none. Output: JobReceipt.
 
 ### 07 Expenses
 
+Phase 1 supports listing and recording actual spend. GET accepts page and
+limit (10 by default, up to 100). Sort by expenseDate then ID descending.
+Pagination includes totalPaise as an exact integer string across all pages.
+Rows include category, optional event name and createdBy display name.
+POST requires a UUID Idempotency-Key and the same expected account and
+wedding headers as tasks. Identical retries return the recorded expense.
+Changed input under the same key returns 409. Required fields are title
+(160 characters), positive safe integer amountPaise, categoryId, local
+expenseDate and paidBy (160 characters). Optional fields are notes (2,000
+characters) and eventId. Completed events are eligible. Cancelled events
+and archived categories reject new links with 422. Vendors, receipts,
+editing, deletion, exports and the separate summary API are deferred.
+
 **GET /api/v1/expenses** — O · 200
 
 List expense records. Input: none. Output: array of Expense. Pagination: page.

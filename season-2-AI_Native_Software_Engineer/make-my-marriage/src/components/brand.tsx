@@ -1,6 +1,12 @@
-export function Brand({ href = "#top" }: { href?: string }) {
+export function Brand({
+  href = "#top",
+  className = "",
+}: {
+  href?: string;
+  className?: string;
+}) {
   return (
-    <a href={href} className="flex items-center gap-2.5">
+    <a href={href} className={`flex items-center gap-2.5 ${className}`}>
       <svg
         aria-hidden="true"
         width="41"

@@ -1,11 +1,11 @@
-import { taskAccess } from "@/server/http/task-access";
+import { organizerAccess } from "@/server/http/organizer-access";
 import { responses, readJson } from "@/server/http/json";
 import { taskQuery, taskCreate, unavailable } from "@/lib/contracts/tasks";
 import { listTasks, createTask } from "@/server/modules/tasks/service";
 async function handle(request: Request) {
   const { ok, fail, list } = responses();
   try {
-    const access = await taskAccess(request, fail);
+    const access = await organizerAccess(request, fail);
     if (access instanceof Response) return access;
     const { user, wedding } = access;
     if (request.method === "GET") {

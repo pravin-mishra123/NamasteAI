@@ -4,7 +4,8 @@ import type { PublicUser } from "@/lib/contracts/auth";
 import { categoryTag, type TaskCategory } from "@/lib/contracts/tasks";
 import { Category } from "../wedding/models";
 import { Task } from "./model";
-import { lockWedding, taskCategories } from "./service";
+import { taskCategories } from "./service";
+import { lockWedding } from "../wedding/lock";
 export async function categories(weddingId: string, id?: string) {
   if (!id) await taskCategories(weddingId);
   const [rows, counts] = await Promise.all([

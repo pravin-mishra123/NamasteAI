@@ -3,7 +3,7 @@ import { currentAccount, validOrigin } from "@/server/auth/session";
 import { currentWedding } from "@/server/modules/wedding/workspace";
 import { organizerLimit } from "@/server/security/auth-limit";
 import { responses } from "@/server/http/json";
-export async function taskAccess(
+export async function organizerAccess(
   request: Request,
   fail: ReturnType<typeof responses>["fail"],
 ) {
@@ -30,7 +30,7 @@ export async function taskAccess(
       return fail(
         428,
         "PRECONDITION_REQUIRED",
-        "Reopen the task form before saving.",
+        "Reopen the form before saving.",
       );
     if (accountId !== user.id || weddingId !== wedding.id)
       return fail(

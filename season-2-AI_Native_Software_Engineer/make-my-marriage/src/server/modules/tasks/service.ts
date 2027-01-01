@@ -10,7 +10,8 @@ import {
 } from "@/lib/contracts/tasks";
 import type { PublicUser } from "@/lib/contracts/auth";
 import type { WeddingData } from "@/lib/contracts/wedding";
-import { Category, Wedding } from "../wedding/models";
+import { Category } from "../wedding/models";
+import { lockWedding } from "../wedding/lock";
 import { defaults } from "../wedding/workspace";
 import { User } from "../auth/models";
 import { coordinatorDirectory } from "../organizers/team";
@@ -299,29 +300,6 @@ export async function taskSummary(wedding: WeddingData) {
       },
     ),
   };
-}
-export async function lockWedding(
-  user: PublicUser,
-  weddingId: string,
-  session: mongoose.ClientSession,
-) {
-  // Serialize with event changes and Manager removal before validating links.
-  const root = await Wedding.findOneAndUpdate(
-    { _id: weddingId, status: "ACTIVE" },
-    { $inc: { taskSequence: 1 } },
-    { session, timestamps: false },
-  )
-    .select("timezone")
-    .lean();
-  if (!root) return null;
-  const active = {
-    weddingId,
-    status: "ACTIVE",
-    role: { $in: ["ADMIN", "MANAGER"] },
-  } as const;
-  if (!(await User.exists({ ...active, _id: user.id }).session(session)))
-    return null;
-  return root;
 }
 async function checkLinks(
   weddingId: string,

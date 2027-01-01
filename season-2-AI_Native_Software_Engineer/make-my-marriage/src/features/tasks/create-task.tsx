@@ -21,7 +21,7 @@ import { redirectAfterSessionEnd, sessionEnded } from "../auth/session-sync";
 import { useHydrated } from "../wedding/use-hydrated";
 import { CoordinatorPicker } from "../events/coordinator-picker";
 import { CategoryPicker } from "./category-picker";
-import { EventPicker } from "./event-picker";
+import { EventPicker } from "../events/event-picker";
 import { Modal } from "../events/modal";
 import ui from "../events/events.module.css";
 import dialog from "../events/manage.module.css";
