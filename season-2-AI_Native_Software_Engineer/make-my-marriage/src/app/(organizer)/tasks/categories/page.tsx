@@ -1,7 +1,7 @@
 import { EventFrame, eventWorkspace } from "@/features/events/frame";
-import { ManageCategories } from "@/features/tasks/categories";
+import { ManageCategories } from "@/features/categories/manage";
 import { browse, taskPath } from "@/lib/contracts/tasks";
-import { categories } from "@/server/modules/tasks/categories";
+import { categories } from "@/server/modules/wedding/categories";
 export const metadata = {
   title: "Manage Task Categories",
   robots: { index: false, follow: false },

@@ -345,6 +345,15 @@ null to clear notes or eventId. Unchanged historical links are retained
 regardless of the hexadecimal letter case of their IDs.
 Replaying a deleted expense's creation key returns 409 without recreating it.
 
+Phase 3 accepts q (up to 120 characters, literal case-insensitive search
+across title, notes and paidBy), sort (newest, oldest, high or low),
+inclusive local start and end dates, and comma-separated categoryId and
+eventId lists (up to 100 each). The eventId value none matches unlinked
+expenses. Combine alternatives within each list and require all filter
+groups to match. Pagination total and totalPages describe matches.
+matchingPaise sums matches across pages. overallTotal and totalPaise
+cover the whole wedding. Both amounts are exact integer strings.
+
 **GET /api/v1/expenses** — O · 200
 
 List expense records. Input: none. Output: array of Expense. Pagination: page.
@@ -649,10 +658,15 @@ Queue authorized wedding export. Input: none. Output: JobReceipt.
 
 **GET /api/v1/categories** — O · 200
 
-Phase 3 supports TASK categories for wedding organizers. Use kind=TASK.
-Names are 1–80 characters after normalization. Default categories are
-protected. Archived names remain reserved and existing tasks keep their
-links. DELETE archives a custom category. Send the task account and wedding
+Use kind=TASK (default) or kind=EXPENSE for listing and specify kind on
+creation. All organizers may read categories. The expense list includes
+archived categories for historical filtering. Only Admins including Co-Admins
+can create, rename or archive expense categories. Category IDs resolve
+within the active wedding and determine the required permission for edits.
+Normalized names must contain 1–80 characters for tasks or 1–50 for expenses.
+Default categories are protected. Archived names remain reserved and
+existing records keep their links. DELETE archives a custom category.
+Send the expected account and wedding
 preconditions on writes and the category ETag in If-Match for rename/archive.
 
 List category records. Input: none. Output: array of Category. Pagination: page.
@@ -1340,17 +1354,14 @@ The OpenAPI YAML is the authoritative machine-readable representation of structu
 
 | Field | Type | Required |
 |---|---|---|
-| kind | TASK/EXPENSE/VENDOR | R |
+| kind | TASK/EXPENSE | R |
 | name | string | R |
-| archived | boolean | O |
 
 ### CategoryPatch
 
 | Field | Type | Required |
 |---|---|---|
-| kind | TASK/EXPENSE/VENDOR | O |
-| name | string | O |
-| archived | boolean | O |
+| name | string | R |
 
 ### Category
 

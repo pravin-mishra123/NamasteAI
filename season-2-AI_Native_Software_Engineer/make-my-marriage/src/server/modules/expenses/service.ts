@@ -31,7 +31,7 @@ function dto(row: Row) {
     updatedAt: row.updatedAt.toISOString(),
   };
 }
-export async function expenseCategories(weddingId: string) {
+export async function ensureExpenseDefaults(weddingId: string) {
   const scope = { weddingId, kind: "EXPENSE" } as const;
   const existing = await Category.distinct("normalizedName", scope);
   const missing = defaults.EXPENSE.filter(
@@ -47,7 +47,14 @@ export async function expenseCategories(weddingId: string) {
         },
       })),
     );
-  const rows = await Category.find({ ...scope, archived: false })
+}
+export async function expenseCategories(weddingId: string) {
+  await ensureExpenseDefaults(weddingId);
+  const rows = await Category.find({
+    weddingId,
+    kind: "EXPENSE",
+    archived: false,
+  })
     .select("name")
     .sort({ _id: 1 })
     .lean();
@@ -122,33 +129,70 @@ export async function createExpense(
     return dto(record.toObject());
   });
 }
-export async function listExpenses(
-  weddingId: string,
-  { page, limit }: ExpenseQuery,
-) {
+export async function listExpenses(weddingId: string, query: ExpenseQuery) {
+  const { page, limit, q, categoryId, eventId, start, end, sort } = query;
+  const filter: Record<string, unknown> = {};
+  if (q) {
+    const pattern = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.$or = ["title", "notes", "paidBy"].map((field) => ({
+      [field]: { $regex: pattern, $options: "i" },
+    }));
+  }
+  if (categoryId)
+    filter.categoryId = {
+      $in: categoryId.split(",").map((x) => new Types.ObjectId(x)),
+    };
+  if (eventId)
+    filter.eventId = {
+      $in: eventId
+        .split(",")
+        .map((x) => (x === "none" ? null : new Types.ObjectId(x))),
+    };
+  if (start || end)
+    filter.expenseDate = {
+      ...(start ? { $gte: start } : {}),
+      ...(end ? { $lte: end } : {}),
+    };
+  const order: Record<string, 1 | -1> =
+    sort === "high" || sort === "low"
+      ? { amountPaise: sort === "high" ? -1 : 1, expenseDate: -1, _id: -1 }
+      : sort === "oldest"
+        ? { expenseDate: 1, _id: 1 }
+        : { expenseDate: -1, _id: -1 };
+  const summarize = [
+    {
+      $group: {
+        _id: null,
+        total: { $sum: 1 },
+        paise: { $sum: { $toDecimal: { $toLong: "$amountPaise" } } },
+      },
+    },
+    { $project: { total: 1, paise: { $toString: "$paise" } } },
+  ];
+  type Summary = { total: number; paise: string };
   const [result] = await Expense.aggregate<{
     rows: Row[];
-    summary: { total: number; paise: string }[];
+    summary: Summary[];
+    matching: Summary[];
   }>([
     { $match: { deletedAt: null, weddingId: new Types.ObjectId(weddingId) } },
-    { $sort: { expenseDate: -1, _id: -1 } },
+    { $project: { creationSnapshot: 0, requestHash: 0, idempotencyKey: 0 } },
     {
       $facet: {
-        rows: [{ $skip: (page - 1) * limit }, { $limit: limit }],
-        summary: [
-          {
-            $group: {
-              _id: null,
-              total: { $sum: 1 },
-              paise: { $sum: { $toDecimal: { $toLong: "$amountPaise" } } },
-            },
-          },
-          { $project: { total: 1, paise: { $toString: "$paise" } } },
+        rows: [
+          { $match: filter },
+          { $sort: order },
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
         ],
+        summary: summarize,
+        matching: [{ $match: filter }, ...summarize],
       },
     },
   ]);
-  const { total, paise } = result.summary[0] ?? { total: 0, paise: "0" };
+  const empty = { total: 0, paise: "0" };
+  const { total, paise } = result.matching[0] ?? empty;
+  const overall = result.summary[0] ?? empty;
   const [categories, events] = await Promise.all([
     Category.find({
       weddingId,
@@ -179,7 +223,9 @@ export async function listExpenses(
       limit,
       total,
       totalPages: Math.ceil(total / limit),
-      totalPaise: paise,
+      totalPaise: overall.paise,
+      overallTotal: overall.total,
+      matchingPaise: paise,
     },
   };
 }
@@ -270,4 +316,50 @@ export async function changeExpense(
     ).lean();
     return updated ? dto(updated) : ("missing" as const);
   });
+}
+export async function expenseOptions(weddingId: string, timezone: string) {
+  await ensureExpenseDefaults(weddingId);
+  const [categories, events] = await Promise.all([
+    Category.find({ weddingId, kind: "EXPENSE" })
+      .select("name archived")
+      .sort({ name: 1 })
+      .lean(),
+    WeddingEvent.find({ weddingId })
+      .select("name status startsAt")
+      .sort({ startsAt: 1, _id: 1 })
+      .lean(),
+  ]);
+  const local = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone,
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  const counts = new Map<string, number>();
+  for (const { name } of events) {
+    const key = name.toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  return {
+    categories: categories.map((c) => ({
+      id: String(c._id),
+      name: c.name + (c.archived ? " (Archived)" : ""),
+    })),
+    events: [
+      { id: "none", name: "No linked event" },
+      ...events.map((e) => {
+        let name = e.name;
+        if (counts.get(name.toLowerCase()) !== 1) {
+          name += " · " + local.format(e.startsAt);
+          const occurrence = (seen.get(name) ?? 0) + 1;
+          seen.set(name, occurrence);
+          if (occurrence > 1) name += " #" + occurrence;
+        }
+        return {
+          id: String(e._id),
+          name: name + (e.status === "CANCELLED" ? " (Cancelled)" : ""),
+        };
+      }),
+    ],
+  };
 }

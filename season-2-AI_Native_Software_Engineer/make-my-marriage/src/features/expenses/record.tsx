@@ -1,3 +1,4 @@
+import { amountInWords } from "./words";
 import { Suspense } from "react";
 import {
   ArrowLeft,
@@ -5,7 +6,14 @@ import {
   ReceiptText,
   ShieldCheck,
 } from "lucide-react";
-import { expenseQuery, recordTime, rupees } from "@/lib/contracts/expenses";
+import {
+  expenseBrowse,
+  expensePath,
+  type ExpenseQuery,
+  type ExpenseParams,
+  recordTime,
+  rupees,
+} from "@/lib/contracts/expenses";
 import {
   findExpense,
   expenseCategories,
@@ -18,7 +26,7 @@ import ui from "../events/events.module.css";
 import s from "./expenses.module.css";
 export type RecordProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ page?: string; from?: string }>;
+  searchParams: Promise<ExpenseParams>;
 };
 export async function ExpenseRecordPage({
   params,
@@ -28,7 +36,7 @@ export async function ExpenseRecordPage({
   const { user, wedding } = await eventWorkspace();
   const { id } = await params;
   const query = await searchParams;
-  const page = expenseQuery.safeParse({ page: query.page }).data?.page ?? 1;
+  const context = expenseBrowse(query);
   return (
     <EventFrame expenses user={user} wedding={wedding}>
       <Suspense
@@ -43,7 +51,7 @@ export async function ExpenseRecordPage({
       >
         <RecordContent
           id={id}
-          page={page}
+          context={context}
           current={user.id}
           weddingId={wedding.id}
           admin={user.role === "ADMIN"}
@@ -57,7 +65,7 @@ export async function ExpenseRecordPage({
 }
 async function RecordContent({
   id,
-  page,
+  context,
   current,
   weddingId,
   admin,
@@ -66,7 +74,7 @@ async function RecordContent({
   fromDetails,
 }: {
   id: string;
-  page: number;
+  context: ExpenseQuery;
   current: string;
   weddingId: string;
   admin: boolean;
@@ -74,8 +82,8 @@ async function RecordContent({
   edit: boolean;
   fromDetails: boolean;
 }) {
-  const list = "/expenses?page=" + page;
-  const view = "/expenses/" + encodeURIComponent(id) + "?page=" + page;
+  const list = expensePath("/expenses", context);
+  const view = expensePath("/expenses/" + encodeURIComponent(id), context);
   const back = (
     <a
       href={list}
@@ -118,11 +126,11 @@ async function RecordContent({
             className={ui.primary}
             href={
               edit
-                ? "/expenses/" +
-                  encodeURIComponent(id) +
-                  "/edit?page=" +
-                  page +
-                  (fromDetails ? "&from=details" : "")
+                ? expensePath(
+                    "/expenses/" + encodeURIComponent(id) + "/edit",
+                    context,
+                    fromDetails,
+                  )
                 : view
             }
           >
@@ -166,7 +174,7 @@ async function RecordContent({
           current={current}
           admin={admin}
           weddingId={weddingId}
-          page={page}
+          context={context}
         />
       </header>
       <section className="flex flex-wrap items-center justify-between gap-5 rounded-2xl border bg-white p-6 shadow-sm">
@@ -189,6 +197,7 @@ async function RecordContent({
           <strong className="block text-3xl text-primary">
             {rupees(row.amountPaise)}
           </strong>
+          <span className={s.words}>{amountInWords(row.amountPaise)}</span>
         </div>
       </section>
       <section className={s.info}>

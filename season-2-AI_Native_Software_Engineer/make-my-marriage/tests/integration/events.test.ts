@@ -36,7 +36,10 @@ import {
   GET as expenses,
   POST as saveExpense,
 } from "@/app/api/v1/expenses/route";
-import { expenseCategories } from "@/server/modules/expenses/service";
+import {
+  expenseCategories,
+  expenseOptions,
+} from "@/server/modules/expenses/service";
 import { Expense } from "@/server/modules/expenses/model";
 import {
   GET as readExpense,
@@ -1376,4 +1379,143 @@ test("category lifecycle and combined task filters stay scoped and preserve arch
   expect((await active.json()).data).not.toContainEqual(
     expect.objectContaining({ id: category.id }),
   );
+}, 30000);
+test("expense filters distinguish duplicate event names in the wedding timezone", async () => {
+  const wedding = await organizer("expense-labels@example.com");
+  const first = (await (await add()).json()).data;
+  const second = (
+    await (await add({ startsAt: "2028-11-12T22:00:00Z" })).json()
+  ).data;
+  const unique = (await (await add({ name: "Reception" })).json()).data;
+  await WeddingEvent.updateOne(
+    { _id: second.id, weddingId: wedding.id },
+    { $set: { status: "CANCELLED" } },
+  );
+  const { events } = await expenseOptions(wedding.id, "Asia/Kolkata");
+  expect(events).toEqual(
+    expect.arrayContaining([
+      { id: first.id, name: "Sangeet · 12 Nov 2028, 19:30" },
+      { id: second.id, name: "Sangeet · 13 Nov 2028, 03:30 (Cancelled)" },
+      { id: unique.id, name: "Reception" },
+      { id: "none", name: "No linked event" },
+    ]),
+  );
+});
+test("expense history combines literal search, event and date filters with precise totals and Admin-only categories", async () => {
+  const wedding = await organizer("expense-phase3@example.com");
+  const admin = (await findAccount(wedding.token))!;
+  const event = (await (await add()).json()).data;
+  const [fixed] = await expenseCategories(wedding.id);
+  const headers = {
+    origin,
+    "Content-Type": "application/json",
+    "X-Expected-Account-Id": admin.id,
+    "X-Expected-Wedding-Id": wedding.id,
+  };
+  const url = origin + "/api/v1/categories";
+  const create = (name: string) =>
+    addCategory(
+      new Request(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ kind: "EXPENSE", name }),
+      }),
+    );
+  const edit = (id: string, tag: string, name?: string) =>
+    (name ? renameCategory : archiveCategory)(
+      new Request(url + "/" + id, {
+        method: name ? "PATCH" : "DELETE",
+        headers: { ...headers, "If-Match": tag },
+        body: name ? JSON.stringify({ name }) : undefined,
+      }),
+      { params: Promise.resolve({ id }) },
+    );
+  const created = await create("  Floral   Design ");
+  expect(created.status).toBe(201);
+  const { id } = (await created.json()).data;
+  const tag = created.headers.get("ETag")!;
+  expect((await create("a".repeat(51))).status).toBe(400);
+  expect((await create("floral design")).status).toBe(409);
+  expect((await edit(fixed.id, tag)).status).toBe(403);
+  const record = (amountPaise: number, patch: object = {}) =>
+    saveExpense(
+      new Request(origin + "/api/v1/expenses", {
+        method: "POST",
+        headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({
+          title: "Flowers",
+          amountPaise,
+          categoryId: id,
+          expenseDate: "2027-01-02",
+          paidBy: "Priya",
+          ...patch,
+        }),
+      }),
+    );
+  expect(
+    (await record(105, { notes: "[Gold]", eventId: event.id })).status,
+  ).toBe(201);
+  expect((await record(215, { title: "[Gold] flowers" })).status).toBe(201);
+  expect(
+    (await record(555, { categoryId: fixed.id, expenseDate: "2027-01-03" }))
+      .status,
+  ).toBe(201);
+  const list = async (q: string) =>
+    (await expenses(new Request(origin + "/api/v1/expenses?" + q))).json();
+  const search =
+    "q=%5Bgold%5D&start=2027-01-02&end=2027-01-02&eventId=none," +
+    event.id +
+    "&categoryId=" +
+    id;
+  const result = await list(search + "&limit=1&sort=high");
+  expect(result.pagination).toMatchObject({
+    total: 2,
+    totalPages: 2,
+    overallTotal: 3,
+    totalPaise: "875",
+    matchingPaise: "320",
+  });
+  expect(result.data[0].amountPaise).toBe(215);
+  expect((await list(search + "&sort=low")).data[0].amountPaise).toBe(105);
+  expect((await list("q=priya&sort=oldest")).data[2].amountPaise).toBe(555);
+  expect((await list("q=.*")).pagination.matchingPaise).toBe("0");
+  expect((await list("eventId=none")).pagination.total).toBe(2);
+  const manager = (await signup({
+    name: "Manager",
+    email: "expense-viewer@example.com",
+    password: "a long test password",
+  }))!;
+  await User.updateOne(
+    { _id: manager.account.id },
+    { $set: { weddingId: wedding.id, role: "MANAGER" } },
+  );
+  token = manager.token;
+  headers["X-Expected-Account-Id"] = manager.account.id;
+  expect((await create("Other custom")).status).toBe(403);
+  expect((await edit(id, tag, "Oops")).status).toBe(403);
+  expect((await edit(id, tag)).status).toBe(403);
+  expect((await list(search)).data).toHaveLength(2);
+  await User.updateOne(
+    { _id: manager.account.id, weddingId: wedding.id },
+    { $set: { role: "ADMIN" } },
+  );
+  const renamed = await edit(id, tag, "Florist");
+  expect(renamed.status).toBe(200);
+  expect((await renamed.json()).data.count).toBe(2);
+  expect((await edit(id, tag)).status).toBe(412);
+  expect((await edit(id, renamed.headers.get("etag")!)).status).toBe(204);
+  expect((await create("florist")).status).toBe(409);
+  expect((await record(50)).status).toBe(422);
+  expect((await list(search)).data[0].category).toBe("Florist");
+  const rows = (
+    await (await listCategories(new Request(url + "?kind=EXPENSE"))).json()
+  ).data;
+  expect(rows).toContainEqual(
+    expect.objectContaining({ id, archived: true, count: 2, kind: "EXPENSE" }),
+  );
+  const other = await organizer("expense-phase3-other@example.com");
+  headers["X-Expected-Account-Id"] = (await findAccount(other.token))!.id;
+  headers["X-Expected-Wedding-Id"] = other.id;
+  expect((await edit(id, tag)).status).toBe(404);
+  expect((await list(search)).pagination.totalPaise).toBe("0");
 }, 30000);

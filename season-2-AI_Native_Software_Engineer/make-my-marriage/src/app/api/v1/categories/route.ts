@@ -1,4 +1,4 @@
-import { categoryRequest } from "@/server/http/task-categories";
+import { categoryRequest } from "@/server/http/categories";
 function handle(request: Request) {
   return categoryRequest(request);
 }

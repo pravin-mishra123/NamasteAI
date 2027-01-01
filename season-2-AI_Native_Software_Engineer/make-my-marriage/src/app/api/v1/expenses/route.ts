@@ -14,7 +14,11 @@ async function handle(request: Request) {
         Object.fromEntries(new URL(request.url).searchParams),
       );
       if (!query.success)
-        return fail(400, "VALIDATION_ERROR", "Invalid pagination.");
+        return fail(
+          400,
+          "VALIDATION_ERROR",
+          "Check the search, filters, sort order and page.",
+        );
       const result = await listExpenses(wedding.id, query.data);
       return list(result.data, result.pagination);
     }

@@ -38,7 +38,10 @@ Expense Management Phase 1 is complete. Organizers can
 Expense Management Phase 2 is complete and approved. All organizers
 can view details and add expenses. The creator and Co-Admin can also edit
 and delete any expense in their wedding.
-Phase 3 is next and covers search, filters, sorting and custom categories.
+Expense Management Phase 3 is complete and approved. Organizers can
+search, filter and sort expenses. Admins and Co-Admins can also
+[manage expense categories](http://localhost:3000/expenses/categories).
+Phase 4 will cover expense analytics.
 
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
 Signed-in visitors can continue setup or go directly to their dashboard.
@@ -706,11 +709,44 @@ Adding credentials alone will not switch the storage provider.
   unverified. Analytics, receipts and export remain for later phases.
   Receipt storage still requires Cloudflare R2.
 
-## 2027-01-01 — Expense Management Phase 3 planning
+## 2027-01-01 — Expense Management Phase 3
 
-- Proposed scope includes searching expense titles, notes and payer names,
-  filtering by category, event and date range, and sorting by date or amount.
-- Preserve the browsing context when opening an expense and returning to
-  history. Show the filtered subtotal separately from wedding-wide spending.
-- Plan custom category creation, renaming and archiving while retaining
-  historical links. Category permissions and Stitch designs await approval.
+- Located 78 Stitch screens across all three design groups. Used desktop,
+  tablet and mobile references while retaining the organizer shell and
+  actual spending scope.
+- Search titles, notes and payer names. Combine categories, linked events
+  (including no event) and inclusive dates. Date shortcuts use wedding
+  local time. Sort by date or amount. Matching spend across pages appears
+  separately from overall wedding totals.
+- History links preserve search, filters, sort and pagination through
+  details, editing, creation and category management.
+- Review fixes apply rapid chip removals to the latest requested filters.
+  Duplicate event names include the wedding-local date and time in both
+  the picker and selected chips. Cancellation labels remain visible.
+- Expense counts and INR amounts include English words alongside the
+  numbers. The amount preview updates while typing and includes paise.
+- Admins and Co-Admins can create, rename and archive custom expense
+  categories. Default categories are protected. Historical payments keep
+  archived labels, and archived names stay reserved. Managers can filter
+  and use active categories when recording expenses.
+- Chrome checks with disposable MongoDB data covered list widths of 1440,
+  768, 412 and 320 pixels, mobile search and sorting, date validation,
+  filters, returning from details, category creation, renaming, archiving
+  and Manager restrictions. Follow-up checks covered rapid filter removal,
+  duplicate event dates and amounts in words. Physical devices remain unverified.
+- Phase 3 was approved after the review fixes and amount display update.
+- Formatting, lint, type checking, the production build and 60 unit tests
+  passed. All 44 integration tests passed when run sequentially, including
+  the production index script. One event edit test timed out during a
+  concurrent build and passed on the sequential run.
+- Analytics, receipts and export remain for later phases. Cloudflare R2
+  is still required for receipt storage.
+
+## 2027-01-01 — Signup reliability
+
+- Reproduced a persistent signup 503 when a route registered a Mongoose
+  model during the initial connection. Model initialization now waits for
+  the database. The startup regression test failed before the fix and
+  passed afterward.
+- Verified signup, login and session lookup on localhost with Atlas.
+  Removed the disposable account and its sessions after verification.

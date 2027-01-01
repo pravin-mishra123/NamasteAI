@@ -75,6 +75,7 @@ A family can create a wedding, invite organizers, manage tasks and expenses, inv
 | View and edit wedding, events, tasks, vendors, guests, invitations, website, media and streams | Yes            | Yes            | No                    |
 | View and add expenses | Yes | Yes | No |
 | Edit or delete expenses, including one's own | Yes | No | No |
+| Manage expense categories | Yes | No | No |
 | View organizer list                                                                                      | Yes            | Yes            | No                    |
 | Invite / resend / remove managers                                                                        | Yes            | No             | No                    |
 | View published wedding website                                                                           | Yes            | Yes            | Yes\*                 |

@@ -1,7 +1,7 @@
 import { EventFrame, eventWorkspace } from "@/features/events/frame";
 import { expenseCategories } from "@/server/modules/expenses/service";
 import { AddExpense } from "@/features/expenses/add-expense";
-import { expenseQuery } from "@/lib/contracts/expenses";
+import { expenseBrowse, expensePath } from "@/lib/contracts/expenses";
 import { Temporal } from "@js-temporal/polyfill";
 export const metadata = {
   title: "Add Expense",
@@ -14,8 +14,7 @@ export default async function NewExpense({
 }) {
   const { user, wedding } = await eventWorkspace();
   const categories = await expenseCategories(wedding.id).catch(() => null);
-  const page =
-    expenseQuery.safeParse({ page: (await searchParams).page }).data?.page ?? 1;
+  const query = expenseBrowse(await searchParams);
   return (
     <EventFrame expenses user={user} wedding={wedding}>
       {categories ? (
@@ -28,12 +27,12 @@ export default async function NewExpense({
           timezone={wedding.timezone}
           today={Temporal.Now.plainDateISO(wedding.timezone).toString()}
           categories={categories}
-          back={page === 1 ? "/expenses" : "/expenses?page=" + page}
+          back={expensePath("/expenses", query)}
         />
       ) : (
         <p role="alert">
           Couldn’t load expense categories.{" "}
-          <a className="underline" href={"/expenses/new?page=" + page}>
+          <a className="underline" href={expensePath("/expenses/new", query)}>
             Try Again
           </a>
         </p>

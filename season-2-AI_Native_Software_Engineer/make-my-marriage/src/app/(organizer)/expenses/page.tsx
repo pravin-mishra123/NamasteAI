@@ -1,12 +1,21 @@
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
+
 import { Plus } from "lucide-react";
 import { EventFrame, eventWorkspace } from "@/features/events/frame";
 import ui from "@/features/events/events.module.css";
 import { ExpenseList, ExpenseLoading } from "@/features/expenses/list";
 import { ExpenseNotice } from "@/features/expenses/notice";
-import { expenseQuery } from "@/lib/contracts/expenses";
-import { listExpenses } from "@/server/modules/expenses/service";
+import {
+  expenseBrowse,
+  expensePath,
+  type ExpenseQuery,
+} from "@/lib/contracts/expenses";
+import { Temporal } from "@js-temporal/polyfill";
+import {
+  listExpenses,
+  expenseOptions,
+} from "@/server/modules/expenses/service";
 export const metadata = {
   title: "Expense Management",
   robots: { index: false, follow: false },
@@ -15,25 +24,35 @@ async function History({
   weddingId,
   current,
   admin,
-  page,
+  query,
+  timezone,
 }: {
   weddingId: string;
   current: string;
   admin: boolean;
-  page: number;
+  query: ExpenseQuery;
+  timezone: string;
 }) {
-  const result = await listExpenses(weddingId, { page, limit: 10 }).catch(
-    () => null,
-  );
-  if (result && page > Math.max(1, result.pagination.totalPages))
-    redirect("/expenses?page=" + Math.max(1, result.pagination.totalPages));
+  const [result, options] = await Promise.all([
+    listExpenses(weddingId, query).catch(() => null),
+    expenseOptions(weddingId, timezone).catch(() => null),
+  ]);
+  if (result && query.page > Math.max(1, result.pagination.totalPages))
+    redirect(
+      expensePath("/expenses", {
+        ...query,
+        page: Math.max(1, result.pagination.totalPages),
+      }),
+    );
   return (
     <ExpenseList
       current={current}
       admin={admin}
       weddingId={weddingId}
       result={result}
-      page={page}
+      query={query}
+      today={Temporal.Now.plainDateISO(timezone).toString()}
+      options={options}
     />
   );
 }
@@ -43,9 +62,7 @@ export default async function Expenses({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { user, wedding } = await eventWorkspace();
-  const query = expenseQuery.safeParse({ page: (await searchParams).page });
-  if (!query.success) redirect("/expenses");
-  const { page } = query.data;
+  const query = expenseBrowse(await searchParams);
   return (
     <EventFrame expenses user={user} wedding={wedding}>
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -55,18 +72,19 @@ export default async function Expenses({
             Track your wedding expenses and keep every payment organized.
           </p>
         </div>
-        <a href={"/expenses/new?page=" + page} className={ui.primary}>
+        <a href={expensePath("/expenses/new", query)} className={ui.primary}>
           <Plus size={18} />
           Add Expense
         </a>
       </header>
       <ExpenseNotice weddingId={wedding.id} />
-      <Suspense key={page} fallback={<ExpenseLoading />}>
+      <Suspense fallback={<ExpenseLoading />}>
         <History
           current={user.id}
           admin={user.role === "ADMIN"}
           weddingId={wedding.id}
-          page={page}
+          query={query}
+          timezone={wedding.timezone}
         />
       </Suspense>
     </EventFrame>

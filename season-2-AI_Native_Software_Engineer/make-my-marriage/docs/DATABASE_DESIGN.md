@@ -708,6 +708,11 @@ Wedding-local configurable classifications.
 
 **Rules:** Seed defaults at wedding creation. Archive referenced categories; never remove historical expense classification. Validate kind on use.
 
+Expense category writes share the wedding expenseSequence lock with
+expense creation and updates. Verify active Admin membership inside the
+transaction. Increment __v on rename and archive. The unique name index
+also covers archived categories. Usage counts exclude deleted expenses.
+
 **Example**
 ```json
 {

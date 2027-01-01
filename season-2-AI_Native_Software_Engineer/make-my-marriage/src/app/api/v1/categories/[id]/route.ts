@@ -1,4 +1,4 @@
-import { categoryRequest } from "@/server/http/task-categories";
+import { categoryRequest } from "@/server/http/categories";
 async function handle(
   request: Request,
   { params }: { params: Promise<{ id: string }> },

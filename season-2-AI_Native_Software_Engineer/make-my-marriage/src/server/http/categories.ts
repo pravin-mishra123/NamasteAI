@@ -2,20 +2,27 @@ import "server-only";
 import { z } from "zod";
 import {
   categoryName,
+  expenseCategoryName,
   categoryTag,
-  taskQuery,
-  type TaskCategory,
-} from "@/lib/contracts/tasks";
-import { categories, writeCategory } from "../modules/tasks/categories";
+  type PlanningCategory,
+} from "@/lib/contracts/categories";
+import { taskQuery } from "@/lib/contracts/tasks";
+import {
+  categoryKind,
+  categories,
+  writeCategory,
+} from "../modules/wedding/categories";
 import { organizerAccess } from "./organizer-access";
 import { responses, readJson } from "./json";
-const create = z.strictObject({ kind: z.literal("TASK"), name: categoryName });
+
+const kinds = z.enum(["TASK", "EXPENSE"]);
+const create = z.strictObject({ kind: kinds, name: categoryName });
 const rename = create.pick({ name: true });
 export async function categoryRequest(request: Request, id?: string) {
   const { ok, list, fail, noContent } = responses();
   const missing = () =>
     fail(404, "NOT_FOUND", "This category is no longer available.");
-  function success(c: TaskCategory, status = 200) {
+  function success(c: PlanningCategory, status = 200) {
     const res = ok(c, status);
     res.headers.set("ETag", categoryTag(c));
     return res;
@@ -25,14 +32,17 @@ export async function categoryRequest(request: Request, id?: string) {
     if (access instanceof Response) return access;
     const { wedding, user } = access;
     if (id !== undefined && !/^[0-9a-f]{24}$/.test(id)) return missing();
+    const target = id ? await categoryKind(wedding.id, id) : undefined;
+    if (id && !target) return missing();
+    let kind: PlanningCategory["kind"] = target ?? "TASK";
     if (request.method === "GET") {
       if (id) {
-        const [row] = await categories(wedding.id, id);
+        const [row] = await categories(wedding.id, id, kind);
         return row ? success(row) : missing();
       }
       const params = z
         .strictObject({
-          kind: z.literal("TASK").default("TASK"),
+          kind: kinds.default("TASK"),
           page: taskQuery.shape.page,
           limit: taskQuery.shape.limit,
         })
@@ -44,7 +54,12 @@ export async function categoryRequest(request: Request, id?: string) {
           "Check the category type and page.",
         );
       const { page, limit } = params.data;
-      const rows = await categories(wedding.id);
+      const rows = await categories(
+        wedding.id,
+        undefined,
+        params.data.kind,
+        params.data.kind === "EXPENSE",
+      );
       return list(rows.slice((page - 1) * limit, page * limit), {
         page,
         limit,
@@ -78,8 +93,15 @@ export async function categoryRequest(request: Request, id?: string) {
           "Enter a category name of up to 80 characters.",
         );
       name = parsed.data.name;
+      if ("kind" in parsed.data) kind = kinds.parse(parsed.data.kind);
+      if (kind === "EXPENSE" && !expenseCategoryName.safeParse(name).success)
+        return fail(
+          400,
+          "VALIDATION_ERROR",
+          "Enter a category name of up to 50 characters.",
+        );
     }
-    const result = await writeCategory(user, wedding.id, id, name, tag);
+    const result = await writeCategory(user, wedding.id, id, name, tag, kind);
     if (result === "missing") return missing();
     if (result === "stale")
       return fail(

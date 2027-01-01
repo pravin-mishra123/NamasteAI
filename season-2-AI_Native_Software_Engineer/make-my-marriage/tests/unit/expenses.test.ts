@@ -1,5 +1,37 @@
+import { amountInWords, numberInWords } from "@/features/expenses/words";
 import { expect, test } from "vitest";
-import { parseAmount, rupees, expenseCreate } from "@/lib/contracts/expenses";
+import {
+  parseAmount,
+  rupees,
+  expenseCreate,
+  expenseQuery,
+  expensePath,
+  expenseBrowse,
+  removeExpenseFilter,
+} from "@/lib/contracts/expenses";
+test.each(["categoryId", "eventId"] as const)(
+  "rapid %s removals use the latest requested selection",
+  (field) => {
+    const ids = ["a", "b", "c"].map((letter) => letter.repeat(24));
+    const chips = ids.map((id) => ({ field, id }));
+    let requested = expenseQuery.parse({
+      [field]: ids.join(","),
+      q: "flowers",
+      sort: "high",
+      start: "2027-01-02",
+    });
+    for (const chip of [chips[0], chips[1], chips[0]]) {
+      requested = { ...requested, ...removeExpenseFilter(requested, chip) };
+    }
+    expect(requested).toMatchObject({
+      [field]: ids[2],
+      q: "flowers",
+      sort: "high",
+      start: "2027-01-02",
+    });
+    expect(removeExpenseFilter(requested, chips[2])[field]).toBeUndefined();
+  },
+);
 test("expense entry converts exact decimal INR amounts into safe integer paise", () => {
   expect(parseAmount("1,25,45,678.50")).toBe(1254567850);
   expect(parseAmount("0.29")).toBe(29);
@@ -45,4 +77,44 @@ test("expense payload rejects invalid dates, blank names and client-supplied ide
     { notes: "x".repeat(2001) },
   ])
     expect(expenseCreate.safeParse({ ...input, ...patch }).success).toBe(false);
+});
+test("expense browsing preserves search and filter context through details and rejects invalid ranges", () => {
+  const id = "ABCDEF".repeat(4);
+  const query = expenseQuery.parse({
+    q: "A&B [gold]",
+    categoryId: id + "," + id,
+    eventId: "none," + id,
+    sort: "low",
+    start: "2027-01-01",
+    end: "2027-01-01",
+    page: 3,
+  });
+  expect(query.categoryId).toBe(id.toLowerCase());
+  const url = new URL(
+    expensePath("/expenses/new", query, true),
+    "http://localhost",
+  );
+  expect(expenseBrowse(Object.fromEntries(url.searchParams))).toEqual(query);
+  for (const extra of [
+    { sort: "other" },
+    { eventId: "unknown" },
+    { categoryId: Array(101).fill(id).join(",") },
+    { start: "2027-01-02" },
+    { end: "2027-02-29" },
+    { q: "a".repeat(121) },
+  ])
+    expect(expenseQuery.safeParse({ ...query, ...extra }).success).toBe(false);
+});
+test("expense counts and INR amounts use Indian number words without rounding paise", () => {
+  expect(numberInWords(121)).toBe("one hundred twenty one");
+  expect(amountInWords(12100)).toBe("one hundred twenty one rupees");
+  expect(amountInWords(0)).toBe("zero rupees");
+  expect(amountInWords(101)).toBe("one rupee and one paisa");
+  expect(amountInWords(19)).toBe("nineteen paise");
+  expect(amountInWords(1234567890)).toBe(
+    "one crore twenty three lakh forty five thousand six hundred seventy eight rupees and ninety paise",
+  );
+  expect(amountInWords("10000000000000001")).toBe(
+    "one hundred lakh crore rupees and one paisa",
+  );
 });

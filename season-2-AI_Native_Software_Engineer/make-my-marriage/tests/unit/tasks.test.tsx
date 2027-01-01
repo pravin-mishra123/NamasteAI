@@ -5,8 +5,8 @@ import {
   taskPath,
   taskQuery,
   maxFilterSelections,
-  categoryName,
 } from "@/lib/contracts/tasks";
+import { categoryName } from "@/lib/contracts/categories";
 import { TaskActions } from "@/features/tasks/actions";
 import { roleName } from "@/features/events/coordinator";
 import type { TaskData } from "@/server/modules/tasks/service";

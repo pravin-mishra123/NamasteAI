@@ -1,4 +1,5 @@
 "use client";
+import { amountInWords } from "./words";
 import type { findExpense } from "@/server/modules/expenses/service";
 import { finishExpense } from "./notice";
 
@@ -64,6 +65,7 @@ export function AddExpense({
   });
   type Field = keyof typeof initial;
   const [draft, setDraft] = useState(initial);
+  const preview = parseAmount(draft.amount);
   const [issues, errors] = useState<Partial<Record<Field, string>>>({});
   const [missing, setMissing] = useState(false);
   const [busy, saving] = useState(false);
@@ -298,11 +300,7 @@ export function AddExpense({
       }
       if (response.status !== (original ? 200 : 201)) return unknownOutcome();
       leaving.current = true;
-      finishExpense(
-        weddingId,
-        original ? "updated" : "added",
-        original ? back : "/expenses",
-      );
+      finishExpense(weddingId, original ? "updated" : "added", back);
     } catch {
       unknownOutcome();
     } finally {
@@ -345,7 +343,7 @@ export function AddExpense({
           <a
             href={
               failure === "missing" || failure === "denied"
-                ? "/expenses"
+                ? "/expenses?" + back.split("?")[1]
                 : "/expenses/" +
                   original?.id +
                   "/edit?" +
@@ -391,7 +389,12 @@ export function AddExpense({
                     placeholder="0.00"
                   />
                 </span>
-                {hint("amount", "Enter the actual amount paid.")}
+                {hint(
+                  "amount",
+                  typeof preview === "number"
+                    ? amountInWords(preview)
+                    : "Enter the actual amount paid.",
+                )}
               </div>
               <div className={ui.field}>
                 <label htmlFor="categoryId">Category *</label>
@@ -410,7 +413,14 @@ export function AddExpense({
                     </option>
                   ))}
                 </select>
-                {hint("categoryId")}
+                {hint(
+                  "categoryId",
+                  original &&
+                    draft.categoryId === original.categoryId &&
+                    !categories.some((c) => c.id === draft.categoryId)
+                    ? "You can keep this archived category or choose an active replacement."
+                    : undefined,
+                )}
               </div>
             </div>
             <div className={ui.pair}>

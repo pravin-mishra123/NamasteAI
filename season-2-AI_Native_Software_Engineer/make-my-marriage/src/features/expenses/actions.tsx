@@ -1,8 +1,15 @@
 "use client";
+import { amountInWords } from "./words";
+import s from "./expenses.module.css";
 import { useState } from "react";
 import { DropdownMenu } from "radix-ui";
 import { Eye, Pencil, Trash2, MoreVertical } from "lucide-react";
-import { expenseTag, rupees } from "@/lib/contracts/expenses";
+import {
+  expensePath,
+  type ExpenseQuery,
+  expenseTag,
+  rupees,
+} from "@/lib/contracts/expenses";
 import type { listExpenses } from "@/server/modules/expenses/service";
 import { redirectAfterSessionEnd } from "../auth/session-sync";
 import { Modal } from "../events/modal";
@@ -12,14 +19,14 @@ import { finishExpense } from "./notice";
 type Row = Awaited<ReturnType<typeof listExpenses>>["data"][number];
 export function ExpenseActions({
   row,
-  page,
+  context,
   admin,
   current,
   weddingId,
   details = false,
 }: {
   row: Row;
-  page: number;
+  context: ExpenseQuery;
   admin: boolean;
   current: string;
   weddingId: string;
@@ -37,9 +44,9 @@ export function ExpenseActions({
     retry: "Couldn’t confirm deletion. Check your connection and try again.",
   };
   const url = "/expenses/" + row.id;
-  const view = url + "?page=" + page;
-  const edit = url + "/edit?page=" + page + (details ? "&from=details" : "");
-  const list = "/expenses?page=" + page;
+  const view = expensePath(url, context);
+  const edit = expensePath(url + "/edit", context, details);
+  const list = expensePath("/expenses", context);
   if (!admin)
     return details ? null : (
       <a
@@ -156,6 +163,7 @@ export function ExpenseActions({
         <Modal title="Expense actions" close={() => show(false)}>
           <p className="my-3 wrap-anywhere">
             {row.title} · {rupees(row.amountPaise)}
+            <span className={s.words}>{amountInWords(row.amountPaise)}</span>
           </p>
           <a className={item} href={view}>
             <Eye size={17} />
@@ -188,6 +196,9 @@ export function ExpenseActions({
             <strong>{target.title}</strong>
             <p className="my-1 text-lg font-semibold">
               {rupees(target.amountPaise)}
+              <span className={s.words}>
+                {amountInWords(target.amountPaise)}
+              </span>
             </p>
             {target.category} ·{" "}
             {new Date(target.expenseDate).toLocaleDateString("en-GB", {

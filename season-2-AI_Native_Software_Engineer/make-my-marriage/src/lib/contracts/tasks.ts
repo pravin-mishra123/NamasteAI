@@ -132,23 +132,6 @@ export function browse(params: Record<string, string | string[] | undefined>) {
   const result = taskQuery.safeParse(params);
   return result.success ? result.data : taskQuery.parse({});
 }
-export const categoryName = z
-  .string()
-  .transform((v) => v.normalize("NFKC").trim().replace(/\s+/g, " "))
-  .pipe(z.string().min(1).max(80));
-export type TaskCategory = {
-  id: string;
-  name: string;
-  isDefault: boolean;
-  archived: boolean;
-  kind: "TASK";
-  revision: number;
-  count: number;
-};
-export function categoryTag(c: Pick<TaskCategory, "id" | "revision">) {
-  return '"category-' + c.id + "-" + c.revision + '"';
-}
-
 export const unavailable = {
   categoryId:
     "This category is no longer available. Choose another category or leave the task uncategorized.",
