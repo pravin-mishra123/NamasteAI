@@ -21,7 +21,9 @@ export async function connectDatabase() {
       socketTimeoutMS: 15000,
       maxPoolSize: 10,
       autoIndex: process.env.NODE_ENV !== "production",
-      bufferCommands: false,
+      // Routes can register models while another route opens the pool.
+      // Let init() wait for the database instead of caching a failed createCollection.
+      bufferCommands: true,
     })
     .then((instance) => {
       connection.once("close", () => {

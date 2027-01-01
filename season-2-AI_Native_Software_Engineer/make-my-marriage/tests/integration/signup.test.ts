@@ -14,6 +14,7 @@ import { authLimit } from "@/server/security/auth-limit";
 vi.mock("server-only", () => ({}));
 const origin = "http://localhost:3000";
 let db: MongoMemoryReplSet;
+let startupModel: mongoose.Model<{ name: string }>;
 beforeAll(async () => {
   db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   vi.stubEnv("MONGODB_URI", db.getUri("unused"));
@@ -21,7 +22,13 @@ beforeAll(async () => {
   vi.stubEnv("APP_URL", origin);
   vi.stubEnv("SESSION_SECRET", crypto.randomUUID());
   vi.stubEnv("VERCEL", "1");
-  await connectDatabase();
+  const opening = connectDatabase();
+  // A second route can register a model while the first opens the pool.
+  startupModel = mongoose.model(
+    "SignupStartup",
+    new mongoose.Schema<{ name: string }>({ name: String }),
+  );
+  await opening;
 }, 120000);
 afterAll(async () => {
   await mongoose.disconnect();
@@ -29,6 +36,11 @@ afterAll(async () => {
   vi.unstubAllEnvs();
 }, 30000);
 const password = "my long test passphrase";
+test("models registered during connection startup can initialize on every request", async () => {
+  await startupModel.init();
+  await startupModel.init();
+  expect(await startupModel.countDocuments()).toBe(0);
+});
 test("a missed heartbeat does not replace the transaction client", async () => {
   const client = mongoose.connection.getClient();
   const state = vi

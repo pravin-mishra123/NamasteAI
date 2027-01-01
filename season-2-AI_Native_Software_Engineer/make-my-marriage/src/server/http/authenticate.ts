@@ -17,6 +17,7 @@ export async function authenticate(
   previousToken?: string,
 ) {
   const { ok, fail, unavailable } = responses();
+  let stage = "validation";
   try {
     if (!validOrigin(request)) return fail(403, "FORBIDDEN", "Invalid origin.");
     if (
@@ -54,6 +55,7 @@ export async function authenticate(
               : issue.message,
         })),
       );
+    stage = "rate-limit";
     const retry = await authLimit(
       request.headers,
       mode === "login" ? parsed.data.input.email : undefined,
@@ -67,6 +69,7 @@ export async function authenticate(
       response.headers.set("Retry-After", String(retry));
       return response;
     }
+    stage = "account";
     const result =
       parsed.data.action === "signup"
         ? await signup(parsed.data.input)
@@ -85,7 +88,16 @@ export async function authenticate(
       expires: result.expiresAt,
     });
     return response;
-  } catch {
+  } catch (error) {
+    if (process.env.NODE_ENV === "development") {
+      // Avoid logging credentials, identifiers or database error messages.
+      console.error(
+        "Account request failed",
+        mode,
+        stage,
+        error instanceof Error ? error.name : "unknown",
+      );
+    }
     return unavailable();
   }
 }
