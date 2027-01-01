@@ -4,6 +4,10 @@ Last updated 2027-01-01
 
 ## Current status
 
+The desktop sidebar opens expanded after login or signup. Organizers can
+collapse it to icons across Overview, Events, Tasks, Expenses and Organizers.
+Tablet and mobile retain the navigation drawer.
+
 Wedding creation, onboarding and the organizer overview (Phase 1) are
 complete. Organizer Management Phases 1 through 4 are
 complete. Only the wedding creator can promote or demote a Co-Admin.
@@ -750,3 +754,18 @@ Adding credentials alone will not switch the storage provider.
   passed afterward.
 - Verified signup, login and session lookup on localhost with Atlas.
   Removed the disposable account and its sessions after verification.
+
+## 2027-01-01 — Desktop organizer navigation
+
+- The header toggle switches between a 256 px sidebar and a 72 px icon rail.
+  Successful login or signup starts expanded. The browser remembers changes
+  across navigation and refreshes within the current browser session.
+- The current section stays highlighted. Icons show labels on hover or
+  keyboard focus, and the transition respects reduced motion preferences.
+- Verified both widths, navigation across all five sections, refresh,
+  active links and tooltip labels in Chrome. Drawer checks passed at 1024,
+  768, 412 and 320 px in emulation. Physical devices remain unverified.
+- Verified in Chrome that signing out and back in restores the expanded
+  sidebar. A failed login leaves the preference unchanged. All 61 unit tests
+  and 7 authentication integration tests passed, along with formatting,
+  lint, type checking and the production build.

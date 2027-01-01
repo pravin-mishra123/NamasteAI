@@ -87,6 +87,7 @@ export async function authenticate(
       ...sessionCookieOptions,
       expires: result.expiresAt,
     });
+    response.cookies.delete("mmm-sidebar");
     return response;
   } catch (error) {
     if (process.env.NODE_ENV === "development") {

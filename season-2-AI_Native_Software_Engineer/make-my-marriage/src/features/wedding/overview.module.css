@@ -205,9 +205,36 @@
   padding: 3px 9px;
   color: #735125;
 }
-@media (min-width: 1280px) {
+@media (min-width: 80rem) {
   .layout {
-    padding-left: 256px;
+    --sidebar-width: 256px;
+    padding-left: var(--sidebar-width);
+  }
+  .layout:has(> .sidebar[data-collapsed="true"]) {
+    --sidebar-width: 72px;
+  }
+  .sidebar {
+    width: var(--sidebar-width);
+    scrollbar-width: thin;
+  }
+  .sidebar[data-collapsed="true"] nav {
+    padding-inline: 8px;
+  }
+  .sidebar[data-collapsed="true"] nav > * {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .sidebar[data-collapsed="true"] > div:first-child {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .layout {
+      transition: padding-left 200ms ease;
+    }
+    .sidebar {
+      transition: width 200ms ease;
+    }
   }
 }
 @media (max-width: 1023px) {

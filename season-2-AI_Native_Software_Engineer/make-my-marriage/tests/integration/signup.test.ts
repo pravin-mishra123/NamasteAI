@@ -161,7 +161,7 @@ test("login rotates sessions, rejects invalid credentials and supports logout", 
   const headers = {
     origin,
     "content-type": "application/json",
-    cookie: "mmm_session=" + first,
+    cookie: "mmm_session=" + first + "; mmm-sidebar=collapsed",
   };
   const signIn = (address: string, pass: string) =>
     login(
@@ -174,12 +174,17 @@ test("login rotates sessions, rejects invalid credentials and supports logout", 
   const wrong = await signIn(email, "incorrect");
   const unknown = await signIn("missing@example.com", password);
   expect(wrong.status).toBe(401);
+  expect(wrong.cookies.has("mmm-sidebar")).toBe(false);
   expect(unknown.status).toBe(401);
   expect((await wrong.json()).error.message).toEqual(
     (await unknown.json()).error.message,
   );
   const result = await signIn(email.toUpperCase(), password);
   expect(result.status).toBe(200);
+  expect(result.cookies.get("mmm-sidebar")).toMatchObject({
+    path: "/",
+    expires: new Date(0),
+  });
   const token = result.cookies.get("mmm_session")!.value;
   expect(token).not.toBe(first);
   expect(await findAccount(first)).toBeNull();
