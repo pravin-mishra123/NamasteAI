@@ -72,7 +72,9 @@ A family can create a wedding, invite organizers, manage tasks and expenses, inv
 | **Capability**                                                                                           | **Admin**      | **Manager**    | **Guest**             |
 |----------------------------------------------------------------------------------------------------------|----------------|----------------|-----------------------|
 | Own account / login                                                                                      | Yes            | Yes            | No                    |
-| View and edit wedding, events, tasks, expenses, vendors, guests, invitations, website, media and streams | Yes            | Yes            | No                    |
+| View and edit wedding, events, tasks, vendors, guests, invitations, website, media and streams | Yes            | Yes            | No                    |
+| View and add expenses | Yes | Yes | No |
+| Edit or delete expenses, including one's own | Yes | No | No |
 | View organizer list                                                                                      | Yes            | Yes            | No                    |
 | Invite / resend / remove managers                                                                        | Yes            | No             | No                    |
 | View published wedding website                                                                           | Yes            | Yes            | Yes\*                 |
@@ -190,7 +192,7 @@ P0 \| Track actual money spent, not a planned budget.
 
 **FR-07.2** Show total actual spend and breakdowns by category/event/vendor. Provide search, filters, sorting, custom categories and proposed CSV/Excel export.
 
-**FR-07.3** All organizers see and manage expenses. No budget limits, unpaid balances, installments, payment schedules or payment processing.
+**FR-07.3** All active organizers can view and add expenses. Only the creator and Co-Admin can edit or delete expenses, including records added by Managers. Managers cannot edit or delete their own entries. No budget limits, unpaid balances, installments, payment schedules or payment processing.
 
 **Acceptance criteria** Recording INR 10,000 and INR 5,000 produces INR 15,000 total. Editing or deleting records updates totals. Vendor agreed costs do not count until spending is recorded.
 

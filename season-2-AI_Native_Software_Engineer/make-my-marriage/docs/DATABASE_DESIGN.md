@@ -368,6 +368,9 @@ Actual expenditure only.
 | notes | string | O |
 | receiptMediaId | ObjectId | O |
 | createdBy | Actor | R |
+| revision | integer | Starts at zero, including legacy rows with no revision |
+| creationSnapshot | object | Immutable original payment fields saved with new expenses for POST retries |
+| deletedAt | Date | O. Exclude from active reads, totals and event dependencies |
 
 **Indexes:** {weddingId:1,expenseDate:-1,_id:-1}; {weddingId:1,categoryId:1,expenseDate:-1}; {weddingId:1,eventId:1}; {weddingId:1,vendorId:1}.
 
@@ -377,6 +380,14 @@ Phase 1 stores idempotencyKey and requestHash with the expense. A unique
 index on weddingId, createdBy.userId and idempotencyKey prevents duplicate
 submissions. The wedding expenseSequence serializes expense creation with
 membership and event changes. Sum integer paise as Decimal128 for exact totals.
+
+Phase 2 edits and soft deletions use the same wedding lock and recheck
+active Admin membership and the original revision within the transaction.
+Increment revision on each change. Keep the original creator, creation time
+and idempotency key. Replay uses the snapshot, original creator, creation
+time for both timestamps and revision zero. For older records, the matching
+request hash verifies the original payment fields supplied on retry.
+There is no user-facing restore action.
 
 **Example**
 ```json

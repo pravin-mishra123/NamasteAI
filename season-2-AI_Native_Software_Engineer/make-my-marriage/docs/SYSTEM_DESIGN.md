@@ -142,7 +142,8 @@ Signup can proceed directly to wedding creation or joining. Never auto-join by m
 
 | Action | Admin | Manager | Guest |
 |---|---|---|---|
-| Planning, expenses, guests, website | Yes | Yes | No |
+| Planning, guests, website and viewing or adding expenses | Yes | Yes | No |
+| Editing or deleting expenses | Yes | No | No |
 | Manage organizers | Yes | No | No |
 | Delete wedding | Creator only (default) | No | No |
 | View published website | Yes | Yes | Public |

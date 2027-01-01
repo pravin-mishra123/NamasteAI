@@ -38,6 +38,12 @@ import {
 } from "@/app/api/v1/expenses/route";
 import { expenseCategories } from "@/server/modules/expenses/service";
 import { Expense } from "@/server/modules/expenses/model";
+import {
+  GET as readExpense,
+  PATCH as patchExpense,
+  DELETE as deleteExpense,
+} from "@/app/api/v1/expenses/[id]/route";
+import { changeExpense } from "@/server/modules/expenses/service";
 import { Category } from "@/server/modules/wedding/models";
 import { POST as importChecklist } from "@/app/api/v1/tasks/starter/route";
 import { importedIds } from "@/server/modules/tasks/starter";
@@ -506,6 +512,154 @@ test("the deployment CLI creates task and expense indexes with auto-indexing dis
   }
 }, 30000);
 
+test("expense edits and deletion require current Admin access, wedding scope and an unchanged revision", async () => {
+  const owner = await organizer("phase2-expenses@example.com");
+  const admin = (await findAccount(owner.token))!;
+  const manager = (await signup({
+    name: "Manager",
+    email: "expense-manager@example.com",
+    password: "a long test password",
+  }))!;
+  const event = (await (await add()).json()).data;
+  const [category] = await expenseCategories(owner.id);
+  await User.updateOne(
+    { _id: manager.account.id },
+    { $set: { weddingId: owner.id, role: "MANAGER" } },
+  );
+  token = manager.token;
+  const url = origin + "/api/v1/expenses";
+  const headers = {
+    origin,
+    "Content-Type": "application/json",
+    "X-Expected-Wedding-Id": owner.id,
+    "X-Expected-Account-Id": manager.account.id,
+    "Idempotency-Key": crypto.randomUUID(),
+  };
+  const post = () =>
+    saveExpense(
+      new Request(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          title: "Flowers",
+          amountPaise: 985,
+          expenseDate: "2027-01-01",
+          categoryId: category.id,
+          paidBy: "Family",
+          eventId: event.id,
+          notes: "Advance",
+        }),
+      }),
+    );
+  const created = await post();
+  expect(created.status).toBe(201);
+  const originalResponse = await created.json();
+  const { id } = originalResponse.data;
+  const ctx = { params: Promise.resolve({ id }) };
+  const get = () => readExpense(new Request(url + "/" + id), ctx);
+  const mutate = (tag: string, body?: object) =>
+    (body ? patchExpense : deleteExpense)(
+      new Request(url + "/" + id, {
+        method: body ? "PATCH" : "DELETE",
+        headers: { ...headers, ...(tag ? { "If-Match": tag } : {}) },
+        body: JSON.stringify(body),
+      }),
+      ctx,
+    );
+  await Expense.collection.updateOne(
+    { _id: new mongoose.Types.ObjectId(id) },
+    { $unset: { revision: 1 } },
+  );
+  const read = await get();
+  expect(read.status).toBe(200);
+  const original = read.headers.get("ETag")!;
+  expect((await mutate(original, { title: "Update" })).status).toBe(403);
+  expect((await mutate(original)).status).toBe(403);
+  expect(
+    await changeExpense(
+      { ...admin, id: manager.account.id },
+      owner.id,
+      id,
+      original,
+      null,
+    ),
+  ).toBe("denied");
+  token = owner.token;
+  headers["X-Expected-Account-Id"] = admin.id;
+  expect((await mutate("")).status).toBe(428);
+  expect((await mutate(original, { createdBy: "Other" })).status).toBe(400);
+  await Category.updateOne(
+    { _id: category.id, weddingId: owner.id },
+    { $set: { archived: true } },
+  );
+  await WeddingEvent.updateOne(
+    { _id: event.id, weddingId: owner.id },
+    { $set: { status: "CANCELLED" } },
+  );
+  const patch = {
+    amountPaise: 101,
+    notes: null,
+    categoryId: category.id.toUpperCase(),
+    eventId: event.id.toUpperCase(),
+  };
+  const results = await Promise.all([
+    mutate(original, patch),
+    mutate(original, patch),
+  ]);
+  expect(results.map((r) => r.status).sort()).toEqual([200, 412]);
+  const latest = await get();
+  const data = (await latest.json()).data;
+  expect(data).toMatchObject({
+    amountPaise: 101,
+    createdBy: "Manager",
+    archived: true,
+    cancelled: true,
+    revision: 1,
+  });
+  expect(data.notes).toBeUndefined();
+  expect((await mutate(original)).status).toBe(412);
+  const unlinked = await mutate(latest.headers.get("ETag")!, { eventId: null });
+  expect(unlinked.status).toBe(200);
+  const current = unlinked.headers.get("ETag")!;
+  expect((await mutate(current, { eventId: event.id })).status).toBe(422);
+  const other = await organizer("phase2-other@example.com");
+  headers["X-Expected-Account-Id"] = (await findAccount(other.token))!.id;
+  headers["X-Expected-Wedding-Id"] = other.id;
+  expect((await get()).status).toBe(404);
+  expect((await mutate(current)).status).toBe(404);
+  token = manager.token;
+  headers["X-Expected-Account-Id"] = manager.account.id;
+  headers["X-Expected-Wedding-Id"] = owner.id;
+  const replay = await post();
+  expect(replay.status).toBe(201);
+  expect(await replay.json()).toEqual(originalResponse);
+  expect((await (await get()).json()).data).toMatchObject({
+    amountPaise: 101,
+    revision: 2,
+  });
+  expect(await Expense.countDocuments({ weddingId: owner.id })).toBe(1);
+  // Pre-snapshot expenses must also replay the original payment.
+  const stored = await Expense.collection.findOne({
+    _id: new mongoose.Types.ObjectId(id),
+    weddingId: new mongoose.Types.ObjectId(owner.id),
+  });
+  expect(stored?.creationSnapshot?.amountPaise).toBe(985);
+  await Expense.collection.updateOne(
+    { _id: stored!._id, weddingId: stored!.weddingId },
+    { $unset: { creationSnapshot: 1 } },
+  );
+  expect(await (await post()).json()).toEqual(originalResponse);
+  await User.updateOne(
+    { _id: manager.account.id, weddingId: owner.id },
+    { $set: { role: "ADMIN" } },
+  );
+  expect((await mutate(current)).status).toBe(204);
+  expect((await get()).status).toBe(404);
+  expect((await post()).status).toBe(409);
+  expect(
+    (await (await expenses(new Request(url))).json()).pagination,
+  ).toMatchObject({ total: 0, totalPaise: "0" });
+});
 test("expenses validate links and identity, protect retries and total every page exactly", async () => {
   const endpoint = origin + "/api/v1/expenses";
   const get = (q = "") => expenses(new Request(endpoint + q));

@@ -8,6 +8,7 @@ export async function lockWedding(
   weddingId: string,
   session: mongoose.ClientSession,
   sequence: "taskSequence" | "expenseSequence" = "taskSequence",
+  adminOnly = false,
 ) {
   // Serialize with event changes and Manager removal before validating links.
   const root = await Wedding.findOneAndUpdate(
@@ -21,7 +22,7 @@ export async function lockWedding(
   const active = {
     weddingId,
     status: "ACTIVE",
-    role: { $in: ["ADMIN", "MANAGER"] },
+    role: adminOnly ? "ADMIN" : { $in: ["ADMIN", "MANAGER"] as const },
   } as const;
   if (!(await User.exists({ ...active, _id: user.id }).session(session)))
     return null;

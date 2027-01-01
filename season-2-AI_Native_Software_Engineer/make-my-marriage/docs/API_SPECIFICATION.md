@@ -325,13 +325,25 @@ limit (10 by default, up to 100). Sort by expenseDate then ID descending.
 Pagination includes totalPaise as an exact integer string across all pages.
 Rows include category, optional event name and createdBy display name.
 POST requires a UUID Idempotency-Key and the same expected account and
-wedding headers as tasks. Identical retries return the recorded expense.
+wedding headers as tasks. Identical retries return the original 201 response
+even after edits. Use GET to retrieve the latest expense.
 Changed input under the same key returns 409. Required fields are title
 (160 characters), positive safe integer amountPaise, categoryId, local
 expenseDate and paidBy (160 characters). Optional fields are notes (2,000
 characters) and eventId. Completed events are eligible. Cancelled events
 and archived categories reject new links with 422. Vendors, receipts,
-editing, deletion, exports and the separate summary API are deferred.
+exports and the separate summary API are deferred.
+
+Phase 2 allows all organizers to read details. Only active Admins (including
+the Co-Admin) may edit or delete, even for expenses a Manager added.
+GET by ID and PATCH return an ETag of the form `"expense-<id>-<revision>"`.
+PATCH and DELETE require If-Match and the same account and wedding headers
+as POST. Missing preconditions return 428, stale ones return 412 and
+insufficient permissions return 403. Removed and foreign records return 404.
+PATCH accepts a nonempty subset of the implemented creation fields. Send
+null to clear notes or eventId. Unchanged historical links are retained
+regardless of the hexadecimal letter case of their IDs.
+Replaying a deleted expense's creation key returns 409 without recreating it.
 
 **GET /api/v1/expenses** — O · 200
 
@@ -345,11 +357,11 @@ Create expense. Input: ExpenseCreate. Output: Expense.
 
 Get expense. Input: none. Output: Expense.
 
-**PATCH /api/v1/expenses/{id}** — O · 200
+**PATCH /api/v1/expenses/{id}** — A · 200
 
 Update allowed fields. Input: ExpensePatch. Output: Expense.
 
-**DELETE /api/v1/expenses/{id}** — O · 204
+**DELETE /api/v1/expenses/{id}** — A · 204
 
 Delete or archive according to dependency rules. Input: none. Output: no body.
 
@@ -1120,6 +1132,7 @@ The OpenAPI YAML is the authoritative machine-readable representation of structu
 | Field | Type | Required |
 |---|---|---|
 | id | string | R |
+| revision | integer | R |
 | createdAt | date-time | O |
 | updatedAt | date-time | O |
 | title | string | R |

@@ -20,6 +20,7 @@ export default async function NewExpense({
     <EventFrame expenses user={user} wedding={wedding}>
       {categories ? (
         <AddExpense
+          admin={user.role === "ADMIN"}
           key={user.id + wedding.id}
           current={user.id}
           name={user.name}

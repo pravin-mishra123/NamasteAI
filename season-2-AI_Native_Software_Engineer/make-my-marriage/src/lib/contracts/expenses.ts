@@ -47,3 +47,21 @@ export function rupees(paise: number | string) {
     (fraction === "00" ? "" : "." + fraction)
   );
 }
+export const expensePatch = expenseCreate
+  .partial()
+  .extend({
+    eventId: id.nullish(),
+    notes: expenseCreate.shape.notes.nullish(),
+  })
+  .refine((value) => Object.keys(value).length > 0);
+export type ExpensePatch = z.output<typeof expensePatch>;
+export function expenseTag(id: string, revision: number) {
+  return '"expense-' + id + "-" + revision + '"';
+}
+export function recordTime(timestamp: string, timeZone: string) {
+  return new Date(timestamp).toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
+  });
+}

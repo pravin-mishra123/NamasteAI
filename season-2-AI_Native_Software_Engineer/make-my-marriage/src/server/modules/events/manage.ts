@@ -32,7 +32,7 @@ async function dependencies(
 ) {
   const links: [string, mongoose.mongo.Filter<mongoose.mongo.Document>][] = [
     ["tasks", { eventId }],
-    ["expenses", { eventId }],
+    ["expenses", { eventId, deletedAt: null }],
     ["vendors", { eventIds: eventId }],
     [
       "guests",

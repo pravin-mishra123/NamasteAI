@@ -1,4 +1,6 @@
+import { ExpenseActions } from "./actions";
 import Image from "next/image";
+import Link from "next/link";
 import {
   ChevronLeft,
   ChevronRight,
@@ -53,8 +55,14 @@ export function ExpenseLoading() {
 }
 export function ExpenseList({
   result,
+  admin,
+  current,
+  weddingId,
   page,
 }: {
+  admin: boolean;
+  current: string;
+  weddingId: string;
   result: Result | null;
   page: number;
 }) {
@@ -77,6 +85,11 @@ export function ExpenseList({
   const start = (page - 1) * limit;
   return (
     <>
+      {!admin && (
+        <p className="mb-5 rounded-xl bg-secondary p-4 text-primary">
+          You can add and view expenses. Only Admins can edit or delete them.
+        </p>
+      )}
       <Totals pagination={pagination} />
       {!total ? (
         <section className={ui.empty}>
@@ -91,10 +104,10 @@ export function ExpenseList({
           <p className="mt-2 mb-6 text-muted-foreground">
             Record your first expense to keep track of your wedding spending.
           </p>
-          <a className={ui.primary} href={"/expenses/new?page=1"}>
+          <Link className={ui.primary} href={"/expenses/new?page=1"}>
             <Plus size={17} />
             Add Your First Expense
-          </a>
+          </Link>
         </section>
       ) : (
         <section className={s.history}>
@@ -116,6 +129,7 @@ export function ExpenseList({
                   "Paid By",
                   "Expense Date",
                   "Amount",
+                  "Actions",
                 ].map((h) => (
                   <th key={h} scope="col">
                     {h}
@@ -127,7 +141,12 @@ export function ExpenseList({
               {data.map((e) => (
                 <tr key={e.id}>
                   <th scope="row">
-                    {e.title}
+                    <a
+                      className="hover:underline"
+                      href={"/expenses/" + e.id + "?page=" + page}
+                    >
+                      {e.title}
+                    </a>
                     <small>Added by {e.createdBy}</small>
                   </th>
                   <td>
@@ -139,6 +158,16 @@ export function ExpenseList({
                   <td data-label="Paid by">{e.paidBy}</td>
                   <td>{date.format(new Date(e.expenseDate))}</td>
                   <td>{rupees(e.amountPaise)}</td>
+                  <td>
+                    <ExpenseActions
+                      key={current + String(admin)}
+                      row={e}
+                      current={current}
+                      weddingId={weddingId}
+                      page={page}
+                      admin={admin}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>

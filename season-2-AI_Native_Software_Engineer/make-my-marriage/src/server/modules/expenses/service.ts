@@ -2,7 +2,12 @@ import "server-only";
 import mongoose, { Types } from "mongoose";
 import { createHash } from "node:crypto";
 import type { PublicUser } from "@/lib/contracts/auth";
-import type { ExpenseInput, ExpenseQuery } from "@/lib/contracts/expenses";
+import {
+  expenseTag,
+  type ExpensePatch,
+  type ExpenseInput,
+  type ExpenseQuery,
+} from "@/lib/contracts/expenses";
 import { Category } from "../wedding/models";
 import { defaults } from "../wedding/workspace";
 import { lockWedding } from "../wedding/lock";
@@ -13,6 +18,7 @@ type Row = ExpenseRecord & { _id: Types.ObjectId };
 function dto(row: Row) {
   return {
     id: String(row._id),
+    revision: row.revision ?? 0,
     title: row.title,
     amountPaise: row.amountPaise,
     categoryId: String(row.categoryId),
@@ -66,12 +72,27 @@ export async function createExpense(
       "createdBy.userId": user.id,
       idempotencyKey: key,
     })
+      .select("+creationSnapshot")
       .session(session)
       .lean();
-    if (previous)
-      return previous.requestHash === requestHash
-        ? dto(previous)
-        : ("conflict" as const);
+    if (previous) {
+      if (previous.deletedAt || previous.requestHash !== requestHash)
+        return "conflict" as const;
+      // Older records have no snapshot. The matching hash authenticates the
+      // original input, including fields that were absent at creation.
+      const original = previous.creationSnapshot ?? input;
+      return dto({
+        ...previous,
+        ...original,
+        categoryId: new Types.ObjectId(original.categoryId),
+        eventId: original.eventId
+          ? new Types.ObjectId(original.eventId)
+          : undefined,
+        notes: original.notes,
+        revision: 0,
+        updatedAt: previous.createdAt,
+      });
+    }
     if (
       !(await Category.exists({
         _id: input.categoryId,
@@ -92,6 +113,7 @@ export async function createExpense(
       return "eventId" as const;
     const record = await new Expense({
       ...input,
+      creationSnapshot: input,
       weddingId,
       createdBy: { userId: user.id, displayName: user.name },
       requestHash,
@@ -108,7 +130,7 @@ export async function listExpenses(
     rows: Row[];
     summary: { total: number; paise: string }[];
   }>([
-    { $match: { weddingId: new Types.ObjectId(weddingId) } },
+    { $match: { deletedAt: null, weddingId: new Types.ObjectId(weddingId) } },
     { $sort: { expenseDate: -1, _id: -1 } },
     {
       $facet: {
@@ -160,4 +182,92 @@ export async function listExpenses(
       totalPaise: paise,
     },
   };
+}
+export async function findExpense(weddingId: string, id: string) {
+  if (!/^[a-f0-9]{24}$/i.test(id)) return null;
+  const row = await Expense.findOne({
+    weddingId,
+    _id: id,
+    deletedAt: null,
+  }).lean();
+  if (!row) return null;
+  const [category, event] = await Promise.all([
+    Category.findOne({ weddingId, kind: "EXPENSE", _id: row.categoryId })
+      .select("name archived")
+      .lean(),
+    row.eventId
+      ? WeddingEvent.findOne({ weddingId, _id: row.eventId })
+          .select("name status startsAt")
+          .lean()
+      : null,
+  ]);
+  return {
+    ...dto(row),
+    category: category?.name ?? "Unavailable",
+    archived: category?.archived ?? true,
+    event: event?.name,
+    eventDate: event?.startsAt.toISOString(),
+    cancelled: event?.status === "CANCELLED",
+    creatorId: row.createdBy?.userId.toString(),
+  };
+}
+
+export async function changeExpense(
+  user: PublicUser,
+  weddingId: string,
+  id: string,
+  tag: string,
+  patch: ExpensePatch | null,
+) {
+  if (user.role !== "ADMIN" || user.weddingId !== weddingId) return "denied";
+  return mongoose.connection.transaction(async (session) => {
+    if (!(await lockWedding(user, weddingId, session, "expenseSequence", true)))
+      return "denied" as const;
+    const scope = { _id: id, weddingId, deletedAt: null };
+    const row = await Expense.findOne(scope).session(session).lean();
+    if (!row) return "missing" as const;
+    if (tag !== expenseTag(String(row._id), row.revision ?? 0))
+      return "stale" as const;
+    if (
+      patch?.categoryId &&
+      !row.categoryId.equals(patch.categoryId) &&
+      !(await Category.exists({
+        weddingId,
+        _id: patch.categoryId,
+        kind: "EXPENSE",
+        archived: false,
+      }).session(session))
+    )
+      return "categoryId" as const;
+    if (
+      patch?.eventId &&
+      !row.eventId?.equals(patch.eventId) &&
+      !(await WeddingEvent.exists({
+        weddingId,
+        _id: patch.eventId,
+        status: { $ne: "CANCELLED" },
+      }).session(session))
+    )
+      return "eventId" as const;
+    const { eventId, notes, ...fields } = patch ?? {};
+    const updated = await Expense.findOneAndUpdate(
+      scope,
+      {
+        $inc: { revision: 1 },
+        $set: patch
+          ? {
+              ...fields,
+              ...(eventId ? { eventId } : {}),
+              ...(notes ? { notes } : {}),
+            }
+          : { deletedAt: new Date() },
+        $unset: {
+          ...(eventId === null ? { eventId: 1 } : {}),
+          ...(notes === null || notes === "" ? { notes: 1 } : {}),
+        },
+      },
+      { session, returnDocument: "after", runValidators: true },
+    ).lean();
+    return updated ? dto(updated) : ("missing" as const);
+  });
 }

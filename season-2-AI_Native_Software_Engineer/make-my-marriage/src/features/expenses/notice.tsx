@@ -1,13 +1,32 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { CheckCircle2, X } from "lucide-react";
+export function finishExpense(
+  weddingId: string,
+  action: "added" | "updated" | "deleted",
+  url: string,
+) {
+  try {
+    sessionStorage.setItem("mmm:expense:" + weddingId, action);
+  } catch {
+    /* Optional feedback */
+  }
+  window.location.replace(url);
+}
 export function ExpenseNotice({ weddingId }: { weddingId: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = ref.current;
     try {
       const key = "mmm:expense:" + weddingId;
-      if (node && sessionStorage.getItem(key)) {
+      const action = sessionStorage.getItem(key);
+      if (node && action) {
+        const label = node.querySelector("span");
+        if (label)
+          label.textContent =
+            "Expense " +
+            (action === "updated" || action === "deleted" ? action : "added") +
+            " successfully.";
         node.hidden = false;
         sessionStorage.removeItem(key);
       }
@@ -30,7 +49,7 @@ export function ExpenseNotice({ weddingId }: { weddingId: string }) {
     >
       <div className="flex items-center gap-3">
         <CheckCircle2 className="text-emerald-700" />
-        Expense added successfully.
+        <span />
         <button
           aria-label="Dismiss"
           className="min-h-11"

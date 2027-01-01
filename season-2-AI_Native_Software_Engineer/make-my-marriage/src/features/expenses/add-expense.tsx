@@ -1,9 +1,14 @@
 "use client";
+import type { findExpense } from "@/server/modules/expenses/service";
+import { finishExpense } from "./notice";
+
 import { useState, useRef, useEffect, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, IndianRupee, Check, LoaderCircle } from "lucide-react";
 import {
   expenseCreate,
+  expenseTag,
+  recordTime,
   parseAmount,
   rupees,
   type ExpenseInput,
@@ -17,6 +22,8 @@ import d from "../events/manage.module.css";
 import s from "./expenses.module.css";
 
 type Props = {
+  admin: boolean;
+  expense?: NonNullable<Awaited<ReturnType<typeof findExpense>>>;
   current: string;
   name: string;
   weddingId: string;
@@ -26,6 +33,8 @@ type Props = {
   back: string;
 };
 export function AddExpense({
+  admin,
+  expense,
   current,
   name,
   weddingId,
@@ -36,14 +45,22 @@ export function AddExpense({
 }: Props) {
   const hydrated = useHydrated();
   const router = useRouter();
+  // The revision and draft must always refer to the same snapshot.
+  const [original] = useState(expense);
+  const [failure, setFailure] = useState<"stale" | "missing" | "denied">();
+  const [hasConflict, markConflict] = useState(false);
+  const stale =
+    hasConflict || (!!original && original.revision !== expense?.revision);
   const [initial] = useState({
-    title: "",
-    amount: "",
-    categoryId: "",
+    title: original?.title ?? "",
+    amount: original
+      ? rupees(original.amountPaise).slice(1).replaceAll(",", "")
+      : "",
+    categoryId: original?.categoryId ?? "",
     expenseDate: today,
-    paidBy: "",
-    eventId: "",
-    notes: "",
+    paidBy: original?.paidBy ?? "",
+    eventId: original?.eventId ?? "",
+    notes: original?.notes ?? "",
   });
   type Field = keyof typeof initial;
   const [draft, setDraft] = useState(initial);
@@ -131,7 +148,11 @@ export function AddExpense({
   }
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (busy || conflict) return;
+    if (busy || conflict || failure || (original && !dirty)) return;
+    if (stale) {
+      setFailure("stale");
+      return;
+    }
     const { amount, eventId, notes, ...rest } = draft;
     const amountPaise = parseAmount(amount);
     const parsed = expenseCreate.safeParse({
@@ -155,7 +176,10 @@ export function AddExpense({
       return submit(uncertain.input);
     }
     if (!draft.categoryId) invalid.categoryId = "Select a category.";
-    else if (!categories.some((c) => c.id === draft.categoryId))
+    else if (
+      draft.categoryId !== original?.categoryId &&
+      !categories.some((c) => c.id === draft.categoryId)
+    )
       invalid.categoryId =
         "This category is no longer available. Select another category.";
     if (!draft.expenseDate) invalid.expenseDate = "Select an expense date.";
@@ -182,6 +206,13 @@ export function AddExpense({
     // commit of the original must conflict with it rather than insert twice.
     const key = uncertain?.key ?? crypto.randomUUID();
     function unknownOutcome() {
+      if (original) {
+        warn(
+          "Couldn’t confirm your changes. Check your connection and try again. Your draft is still here.",
+        );
+        focus("save-error");
+        return;
+      }
       remember(uncertain ?? { input, key });
       warn(
         "The payment may already be recorded. Retry the original details or check Expense History.",
@@ -189,17 +220,50 @@ export function AddExpense({
       focus("save-error");
     }
     try {
-      const response = await fetch("/api/v1/expenses", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": key,
-          "X-Expected-Account-Id": current,
-          "X-Expected-Wedding-Id": weddingId,
+      const response = await fetch(
+        "/api/v1/expenses" + (original ? "/" + original.id : ""),
+        {
+          method: original ? "PATCH" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(original
+              ? { "If-Match": expenseTag(original.id, original.revision) }
+              : { "Idempotency-Key": key }),
+            "X-Expected-Account-Id": current,
+            "X-Expected-Wedding-Id": weddingId,
+          },
+          body: JSON.stringify(
+            original
+              ? {
+                  ...input,
+                  eventId: input.eventId ?? null,
+                  notes: input.notes ?? null,
+                }
+              : input,
+          ),
+          signal: AbortSignal.timeout(20000),
         },
-        body: JSON.stringify(input),
-        signal: AbortSignal.timeout(20000),
-      });
+      );
+      if (original) {
+        if (response.status === 404) {
+          setFailure("missing");
+          focus("expense-conflict");
+          return;
+        }
+        if (response.status === 403) {
+          setFailure("denied");
+          focus("expense-conflict");
+          router.refresh();
+          return;
+        }
+        if (
+          response.status === 412 &&
+          (await response.json()).error.code === "EXPENSE_CHANGED"
+        ) {
+          markConflict(true);
+          return setFailure("stale");
+        }
+      }
       if ([401, 403, 412].includes(response.status))
         return redirectAfterSessionEnd("/access-check");
       if (response.status === 409) {
@@ -232,14 +296,13 @@ export function AddExpense({
         focus("save-error");
         return;
       }
-      if (response.status !== 201) return unknownOutcome();
-      try {
-        sessionStorage.setItem("mmm:expense:" + weddingId, "1");
-      } catch {
-        /* Optional feedback */
-      }
+      if (response.status !== (original ? 200 : 201)) return unknownOutcome();
       leaving.current = true;
-      window.location.replace("/expenses");
+      finishExpense(
+        weddingId,
+        original ? "updated" : "added",
+        original ? back : "/expenses",
+      );
     } catch {
       unknownOutcome();
     } finally {
@@ -257,12 +320,46 @@ export function AddExpense({
         className="mb-3 inline-flex min-h-11 items-center gap-2 font-medium text-primary"
       >
         <ArrowLeft size={17} />
-        Back to Expenses
+        {original && back.startsWith("/expenses/")
+          ? "Back to Expense Details"
+          : "Back to Expenses"}
       </a>
-      <h1>Add Expense</h1>
+      <h1>{original ? "Edit Expense" : "Add Expense"}</h1>
       <p className="mt-1 mb-6 text-muted-foreground">
-        Record an expense for your wedding.
+        {original
+          ? "Update the details of this recorded wedding expense."
+          : "Record an expense for your wedding."}
       </p>
+      {(failure || stale) && (
+        <div
+          id="expense-conflict"
+          tabIndex={-1}
+          role="alert"
+          className="my-4 rounded-xl bg-amber-50 p-4 text-amber-950"
+        >
+          {failure === "missing"
+            ? "This expense is no longer available."
+            : failure === "denied"
+              ? "Only Admins can edit expenses. Your changes haven’t been saved."
+              : "This expense has changed. Reloading will replace your unsaved changes with the latest expense details."}
+          <a
+            href={
+              failure === "missing" || failure === "denied"
+                ? "/expenses"
+                : "/expenses/" +
+                  original?.id +
+                  "/edit?" +
+                  back.split("?")[1] +
+                  (back.startsWith("/expenses/") ? "&from=details" : "")
+            }
+            className="block py-2 font-semibold underline"
+          >
+            {failure === "missing" || failure === "denied"
+              ? "Back to Expenses"
+              : "Reload Expense"}
+          </a>
+        </div>
+      )}
       <form
         method="post"
         noValidate
@@ -300,6 +397,13 @@ export function AddExpense({
                 <label htmlFor="categoryId">Category *</label>
                 <select {...bind("categoryId")} required>
                   <option value="">Select category</option>
+                  {original &&
+                    !categories.some((c) => c.id === original.categoryId) &&
+                    draft.categoryId === original.categoryId && (
+                      <option value={original.categoryId}>
+                        {original.category} (archived)
+                      </option>
+                    )}
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -328,6 +432,16 @@ export function AddExpense({
             </div>
             <EventPicker
               expense
+              original={
+                original?.eventId
+                  ? {
+                      id: original.eventId,
+                      name:
+                        (original.event ?? "Unavailable") +
+                        (original.cancelled ? " (cancelled)" : ""),
+                    }
+                  : undefined
+              }
               timezone={timezone}
               value={draft.eventId}
               change={(value) => change("eventId", value)}
@@ -360,9 +474,25 @@ export function AddExpense({
                   .toUpperCase()}
               </span>
               <span>
-                Added by <strong>{name} (You)</strong>
+                Added by{" "}
+                <strong>
+                  {name}
+                  {original ? "" : " (You)"}
+                </strong>
               </span>
             </div>
+            {original && (
+              <p className="text-sm text-muted-foreground">
+                Created on {recordTime(original.createdAt, timezone)} · Last
+                updated {recordTime(original.updatedAt, timezone)}
+              </p>
+            )}
+            {!admin && (
+              <p className="rounded-xl bg-secondary p-4 text-primary">
+                Please review your expense details before saving. Only Admins
+                can edit or delete an expense after it’s added.
+              </p>
+            )}
           </section>
           {(error || uncertain || conflict) && (
             <div
@@ -420,7 +550,13 @@ export function AddExpense({
             >
               Cancel
             </button>
-            <button className={ui.primary} type="submit" disabled={conflict}>
+            <button
+              className={ui.primary}
+              type="submit"
+              disabled={
+                conflict || !!failure || stale || (!!original && !dirty)
+              }
+            >
               {busy ? (
                 <LoaderCircle size={16} className="animate-spin" />
               ) : (
@@ -432,7 +568,9 @@ export function AddExpense({
                   ? "Already saved"
                   : error
                     ? "Try Again"
-                    : "Save Expense"}
+                    : original
+                      ? "Save Changes"
+                      : "Save Expense"}
             </button>
             <button
               type="button"
@@ -444,6 +582,37 @@ export function AddExpense({
           </div>
         </fieldset>
       </form>
+      {failure === "stale" && (
+        <Modal
+          title="This expense has changed"
+          description="Another organizer updated this expense while you were editing it. Reloading will replace your unsaved changes with the latest expense details."
+          close={() => {
+            setFailure(undefined);
+            focus("expense-conflict");
+          }}
+        >
+          <div className={d.buttons}>
+            <button
+              data-safe
+              onClick={() => {
+                setFailure(undefined);
+                focus("expense-conflict");
+              }}
+            >
+              Continue Editing
+            </button>
+            <button
+              className={d.confirm}
+              onClick={() => {
+                leaving.current = true;
+                window.location.reload();
+              }}
+            >
+              Reload Expense
+            </button>
+          </div>
+        </Modal>
+      )}
       {revision && (
         <Modal
           title="Save the revised expense?"

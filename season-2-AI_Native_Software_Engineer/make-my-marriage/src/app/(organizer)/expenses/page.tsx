@@ -13,17 +13,29 @@ export const metadata = {
 };
 async function History({
   weddingId,
+  current,
+  admin,
   page,
 }: {
   weddingId: string;
+  current: string;
+  admin: boolean;
   page: number;
 }) {
   const result = await listExpenses(weddingId, { page, limit: 10 }).catch(
     () => null,
   );
   if (result && page > Math.max(1, result.pagination.totalPages))
-    redirect("/expenses");
-  return <ExpenseList result={result} page={page} />;
+    redirect("/expenses?page=" + Math.max(1, result.pagination.totalPages));
+  return (
+    <ExpenseList
+      current={current}
+      admin={admin}
+      weddingId={weddingId}
+      result={result}
+      page={page}
+    />
+  );
 }
 export default async function Expenses({
   searchParams,
@@ -50,7 +62,12 @@ export default async function Expenses({
       </header>
       <ExpenseNotice weddingId={wedding.id} />
       <Suspense key={page} fallback={<ExpenseLoading />}>
-        <History weddingId={wedding.id} page={page} />
+        <History
+          current={user.id}
+          admin={user.role === "ADMIN"}
+          weddingId={wedding.id}
+          page={page}
+        />
       </Suspense>
     </EventFrame>
   );

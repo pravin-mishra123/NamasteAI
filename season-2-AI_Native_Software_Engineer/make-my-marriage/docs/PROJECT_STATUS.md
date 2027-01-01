@@ -35,7 +35,10 @@ Organizers can [browse tasks](http://localhost:3000/tasks) and
 Expense Management Phase 1 is complete. Organizers can
 [record actual spending](http://localhost:3000/expenses/new) and browse
 [expense history](http://localhost:3000/expenses) with wedding-wide totals.
-Phase 2 will cover expense details, editing and deletion.
+Expense Management Phase 2 is complete and approved. All organizers
+can view details and add expenses. The creator and Co-Admin can also edit
+and delete any expense in their wedding.
+Phase 3 is next and covers search, filters, sorting and custom categories.
 
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
 Signed-in visitors can continue setup or go directly to their dashboard.
@@ -676,3 +679,38 @@ Adding credentials alone will not switch the storage provider.
   remain pending. Later phases cover details, edits and deletion,
   search and categories, analytics, receipts and export. Vendor links await
   Vendor Management. Receipt storage requires Cloudflare R2.
+
+## 2027-01-01 — Expense Management Phase 2
+
+- Reviewed all four Stitch design groups for expense history and details,
+  editing, confirmation and recovery, and role-specific controls. Reused
+  the organizer layout and Phase 1 form across responsive layouts.
+- Managers can add and view expenses, including their own, but cannot edit
+  or delete any entry. The API rechecks active Admin membership inside the
+  wedding transaction. Direct Manager edit links explain the restriction.
+- Editing preserves the original creator and revision. Existing archived
+  categories and cancelled events can remain linked. Stale saves retain
+  the draft and warn before reloading. Stale deletions require review.
+- Confirmed deletion removes the expense from history, totals and event
+  dependencies. The stored record retains its creation key to prevent a
+  late retry from recreating the payment. No restore action is available.
+- Phase 2 review fixes preserve the original creation response after edits
+  and recognize unchanged archived categories and cancelled events even
+  when IDs use uppercase letters. Integration coverage includes older
+  expenses saved before creation snapshots were introduced.
+- Formatting, lint, type checking, 56 unit tests, 41 integration tests and
+  the production build passed. Chrome with disposable MongoDB data verified
+  creation, list widths at 1440, 768, 412 and 320 pixels, mobile actions,
+  editing from details, Manager restrictions and deleting the last entry.
+- Phase 2 was approved after review fixes. Physical-device checks remain
+  unverified. Analytics, receipts and export remain for later phases.
+  Receipt storage still requires Cloudflare R2.
+
+## 2027-01-01 — Expense Management Phase 3 planning
+
+- Proposed scope includes searching expense titles, notes and payer names,
+  filtering by category, event and date range, and sorting by date or amount.
+- Preserve the browsing context when opening an expense and returning to
+  history. Show the filtered subtotal separately from wedding-wide spending.
+- Plan custom category creation, renaming and archiving while retaining
+  historical links. Category permissions and Stitch designs await approval.
