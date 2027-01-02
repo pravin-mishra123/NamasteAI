@@ -376,6 +376,22 @@ Actual expenditure only.
 
 **Rules:** No budget or unpaid fields. Preserve expense and vendor snapshot on vendor deletion; unlink vendorId. Validate receipt purpose and tenant.
 
+Temporary Phase 5 storage uses a separate expenseReceipts collection with
+weddingId, uploaderId, name, mime, bytes, sizeBytes, received, pending and
+a TTL index on expiresAt. Under the wedding write lock, count attached
+bytes as used and unexpired staged sizes as reserved, including incomplete
+uploads. Backfill missing sizes from legacy binaries. Index weddingId,
+sizeBytes and expiresAt together. Track receiptUsedBytes and
+receiptReservedBytes under wedding storage to preserve other media usage
+when refreshing totals. Check the full new reservation against quotaBytes
+in the insertion transaction. Reconcile on receipt changes and before each
+reservation, even if TTL cleanup has already deleted the expired files.
+Every five minutes the protected cron also reconciles up to 25 weddings
+ordered by indexed storage.nextReceiptExpiry.
+Expense saves claim a live upload once by removing expiresAt in the same
+transaction. Replacing, unlinking or deleting removes the former document
+in that transaction. Keep receiptMediaId stable when migrating to private R2.
+
 Phase 1 stores idempotencyKey and requestHash with the expense. A unique
 index on weddingId, createdBy.userId and idempotencyKey prevents duplicate
 submissions. The wedding expenseSequence serializes expense creation with

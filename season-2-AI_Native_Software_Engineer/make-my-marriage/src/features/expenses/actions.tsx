@@ -3,7 +3,15 @@ import { amountInWords } from "./words";
 import s from "./expenses.module.css";
 import { useState } from "react";
 import { DropdownMenu } from "radix-ui";
-import { Eye, Pencil, Trash2, MoreVertical } from "lucide-react";
+import { useReceiptActions } from "./receipt-viewer";
+import {
+  Download,
+  Paperclip,
+  Eye,
+  Pencil,
+  Trash2,
+  MoreVertical,
+} from "lucide-react";
 import {
   expensePath,
   type ExpenseQuery,
@@ -47,17 +55,9 @@ export function ExpenseActions({
   const view = expensePath(url, context);
   const edit = expensePath(url + "/edit", context, details);
   const list = context.source ?? expensePath("/expenses", context);
-  if (!admin)
-    return details ? null : (
-      <a
-        className="inline-flex min-h-11 items-center gap-2 text-primary"
-        aria-label={"View details for " + row.title}
-        href={view}
-      >
-        <Eye size={18} />
-        <span className="min-[1180px]:sr-only">View Details</span>
-      </a>
-    );
+  const receipt = useReceiptActions(row.receiptMediaId ?? "", row.title);
+  if (details && !admin) return null;
+  const attach = edit + "#receipt";
   function confirm() {
     show(false);
     select(row);
@@ -109,6 +109,7 @@ export function ExpenseActions({
   const blocked = error === "denied" || error === "missing";
   return (
     <>
+      {receipt.overlay}
       {details ? (
         <div className="flex flex-wrap gap-2">
           <a href={edit} className={ui.primary}>
@@ -137,19 +138,51 @@ export function ExpenseActions({
                       View Details
                     </a>
                   </DropdownMenu.Item>
-                  <DropdownMenu.Item asChild>
-                    <a className={item} href={edit}>
-                      <Pencil size={17} />
-                      Edit Expense
-                    </a>
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    className={item + " text-red-700"}
-                    onSelect={confirm}
-                  >
-                    <Trash2 size={17} />
-                    Delete Expense
-                  </DropdownMenu.Item>
+                  {row.receiptMediaId ? (
+                    <>
+                      <DropdownMenu.Item
+                        className={item}
+                        onSelect={receipt.preview}
+                      >
+                        <Paperclip size={17} />
+                        View Receipt
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        className={item}
+                        disabled={receipt.busy}
+                        onSelect={() => void receipt.download()}
+                      >
+                        <Download size={17} />
+                        Download Receipt
+                      </DropdownMenu.Item>
+                    </>
+                  ) : (
+                    admin && (
+                      <DropdownMenu.Item asChild>
+                        <a className={item} href={attach}>
+                          <Paperclip size={17} />
+                          Attach Receipt
+                        </a>
+                      </DropdownMenu.Item>
+                    )
+                  )}
+                  {admin && (
+                    <>
+                      <DropdownMenu.Item asChild>
+                        <a className={item} href={edit}>
+                          <Pencil size={17} />
+                          Edit Expense
+                        </a>
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        className={item + " text-red-700"}
+                        onSelect={confirm}
+                      >
+                        <Trash2 size={17} />
+                        Delete Expense
+                      </DropdownMenu.Item>
+                    </>
+                  )}
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
@@ -169,14 +202,53 @@ export function ExpenseActions({
             <Eye size={17} />
             View Details
           </a>
-          <a className={item} href={edit}>
-            <Pencil size={17} />
-            Edit Expense
-          </a>
-          <button className={item + " w-full text-red-700"} onClick={confirm}>
-            <Trash2 size={17} />
-            Delete Expense
-          </button>
+          {row.receiptMediaId ? (
+            <>
+              <button
+                className={item}
+                onClick={() => {
+                  show(false);
+                  receipt.preview();
+                }}
+              >
+                <Paperclip size={17} />
+                View Receipt
+              </button>
+              <button
+                className={item}
+                disabled={receipt.busy}
+                onClick={() => {
+                  show(false);
+                  void receipt.download();
+                }}
+              >
+                <Download size={17} />
+                Download Receipt
+              </button>
+            </>
+          ) : (
+            admin && (
+              <a className={item} href={attach}>
+                <Paperclip size={17} />
+                Attach Receipt
+              </a>
+            )
+          )}
+          {admin && (
+            <>
+              <a className={item} href={edit}>
+                <Pencil size={17} />
+                Edit Expense
+              </a>
+              <button
+                className={item + " w-full text-red-700"}
+                onClick={confirm}
+              >
+                <Trash2 size={17} />
+                Delete Expense
+              </button>
+            </>
+          )}
         </Modal>
       )}
       {target && (

@@ -331,8 +331,7 @@ Changed input under the same key returns 409. Required fields are title
 (160 characters), positive safe integer amountPaise, categoryId, local
 expenseDate and paidBy (160 characters). Optional fields are notes (2,000
 characters) and eventId. Completed events are eligible. Cancelled events
-and archived categories reject new links with 422. Vendors, receipts,
-exports and the separate summary API are deferred.
+and archived categories reject new links with 422. Vendors and exports are deferred.
 
 Phase 2 allows all organizers to read details. Only active Admins (including
 the Co-Admin) may edit or delete, even for expenses a Manager added.
@@ -373,6 +372,29 @@ Update allowed fields. Input: ExpensePatch. Output: Expense.
 **DELETE /api/v1/expenses/{id}** — A · 204
 
 Delete or archive according to dependency rules. Input: none. Output: no body.
+
+Phase 5 permits one optional image per expense. POST accepts receiptMediaId
+and PATCH accepts a staged ID, the unchanged ID or null for removal.
+Omitting the field on PATCH preserves the attachment. The existing expense
+permissions, revision and replay rules apply. Unavailable uploads return 422.
+
+**POST /api/v1/expenses/receipts** — O · 202 / 201
+
+Send raw JPEG, PNG or WebP up to 10 MiB and 40 MP with matching Content-Type,
+percent-encoded X-Receipt-Name and expected account and wedding headers.
+Send sequential 4 MiB chunks (last chunk may be smaller). X-Receipt-Size
+is the total byte length and X-Receipt-Offset is the zero-based byte offset.
+Both may be omitted for a single chunk. A 202 returns the ID for subsequent
+requests in X-Receipt-Id. Only the final 201 permits preview or attachment.
+The first chunk reserves the entire size for 24 hours or returns 409
+STORAGE_QUOTA. Limit 30 chunk requests per minute per account in addition
+to the organizer limit.
+
+**GET /api/v1/expenses/receipts?id={id}** — O · 200
+
+Private streamed attachment with validated original bytes and encoded filename.
+Only the uploader can preview a staged file. Attached receipts are accessible
+within the wedding. Foreign, expired and removed receipts return 404.
 
 **GET /api/v1/expenses/summary** — O · 200
 

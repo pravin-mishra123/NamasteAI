@@ -48,6 +48,11 @@ search, filter and sort expenses. Admins and Co-Admins can also
 Expense Management Phase 4 is complete and approved. Organizers can open
 [Expense Analytics](http://localhost:3000/expenses/analytics) and see
 recorded spending on [Wedding Overview](http://localhost:3000/dashboard#expenses).
+Phase 5 receipt management is complete and approved. Use
+[Add Expense](http://localhost:3000/expenses/new) to attach an image.
+Private receipts use temporary MongoDB storage until the planned R2 migration.
+Uploads reserve wedding storage and use 4 MiB requests. Authorized downloads
+stream the original image.
 
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
 Signed-in visitors can continue setup or go directly to their dashboard.
@@ -493,6 +498,12 @@ Adding credentials alone will not switch the storage provider.
    isolation, replacement and deletion. Account for writes during migration.
    Keep MongoDB as a rollback option until R2 reads and writes are verified.
    Then retire the temporary collection.
+5. Migrate attached originals from `expenseReceipts` separately from event
+   covers. Preserve wedding ownership, receiptMediaId, MIME type, file name
+   and download bytes. Skip abandoned uploads. Verify authorization, hashes,
+   replacement, deletion and rollback before retiring MongoDB bytes.
+6. Apply the private media pipeline to future vendor documents and wedding
+   gallery uploads, with separate access policies for each purpose.
 
 ## 2026-12-30 — Tasks & Checklist Phase 1
 
@@ -803,3 +814,30 @@ Adding credentials alone will not switch the storage provider.
   for daily, weekly and monthly trends.
 - Phase 4 was approved after code review and manual QA fixes. Formatting,
   lint, type checking and the production build passed.
+
+## 2027-01-02 — Expense Management Phase 5
+
+- Reviewed Stitch designs for upload, viewing and history. All organizers
+  can attach one JPEG, PNG or WebP when recording a new expense and view
+  or download saved receipts. Admins and Co-Admins can replace or remove
+  receipts on existing expenses. Changes take effect only on save.
+- MongoDB stores private originals separately from expenses. The server
+  checks wedding access, uploader, revision, image format, size (10 MiB)
+  and pixel count (40 MP). Unattached uploads expire after 24 hours.
+  Run the deployment index script to enable automatic cleanup in production.
+- Chrome checks used a disposable local database. Verified invalid file
+  feedback, drag-and-drop, saving, history preview, zoom, rotation, reset,
+  replacement undo and removal. Checked widths from 320 to 1440 px.
+- Verified 10 MiB uploads and byte-for-byte streamed downloads locally.
+  Concurrent uploads reserve the full file size atomically. Older receipts
+  count toward the quota. Expiry, replacement, removal and expense deletion
+  release space. Reservations ignore expired uploads even before cleanup.
+- Before deployment run `npm run db:indexes`, configure `CRON_SECRET` and
+  verify the five-minute receipt cleanup schedule. A live Vercel upload
+  and download test remains pending.
+- All 66 unit and 49 integration tests passed, including private access,
+  transaction cleanup, replay and the production expiry index. Formatting,
+  lint, type checking and the production build passed.
+- Phase 5 was approved after the upload and storage quota fixes.
+  Physical camera and touch testing, Cloudflare R2 migration and expense
+  export remain pending. PDF receipts are deferred.

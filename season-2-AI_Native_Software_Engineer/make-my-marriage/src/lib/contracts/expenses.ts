@@ -74,6 +74,10 @@ export function expensePath(
   if (details) params.set("from", "details");
   return path + "?" + params;
 }
+export const receiptTypes = ["image/jpeg", "image/png", "image/webp"];
+// Keep each binary request below Vercel's default 4.5 MB body limit.
+export const receiptChunkSize = 4 * 1024 * 1024;
+export const receiptLimit = 10 * 1024 * 1024;
 export const expenseCreate = z.strictObject({
   title: z
     .string()
@@ -89,6 +93,7 @@ export const expenseCreate = z.strictObject({
     .min(1, "Enter the payer’s name.")
     .max(160, "Use up to 160 characters."),
   eventId: id.optional(),
+  receiptMediaId: id.toLowerCase().optional(),
   notes: z.string().trim().max(2000, "Use up to 2,000 characters.").optional(),
 });
 export type ExpenseInput = z.output<typeof expenseCreate>;
@@ -124,6 +129,7 @@ export const expensePatch = expenseCreate
   .partial()
   .extend({
     eventId: id.nullish(),
+    receiptMediaId: expenseCreate.shape.receiptMediaId.nullable(),
     notes: expenseCreate.shape.notes.nullish(),
   })
   .refine((value) => Object.keys(value).length > 0);

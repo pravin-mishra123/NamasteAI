@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { CheckCircle2, X } from "lucide-react";
 export function finishExpense(
   weddingId: string,
-  action: "added" | "updated" | "deleted",
+  action: "receiptRemoved" | "receiptChanged" | "added" | "updated" | "deleted",
   url: string,
 ) {
   try {
@@ -24,9 +24,15 @@ export function ExpenseNotice({ weddingId }: { weddingId: string }) {
         const label = node.querySelector("span");
         if (label)
           label.textContent =
-            "Expense " +
-            (action === "updated" || action === "deleted" ? action : "added") +
-            " successfully.";
+            action === "receiptRemoved"
+              ? "Receipt removed successfully."
+              : action === "receiptChanged"
+                ? "Expense and receipt updated successfully."
+                : "Expense " +
+                  (action === "updated" || action === "deleted"
+                    ? action
+                    : "added") +
+                  " successfully.";
         node.hidden = false;
         sessionStorage.removeItem(key);
       }

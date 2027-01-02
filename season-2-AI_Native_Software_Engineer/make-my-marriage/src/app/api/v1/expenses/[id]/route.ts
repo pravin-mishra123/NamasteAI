@@ -62,9 +62,11 @@ async function handle(
       );
     if (typeof result === "string") {
       const message =
-        result === "categoryId"
-          ? "Select an available category."
-          : "Select an available event or remove the link.";
+        result === "receiptMediaId"
+          ? "This receipt is unavailable. Upload it again or remove it."
+          : result === "categoryId"
+            ? "Select an available category."
+            : "Select an available event or remove the link.";
       return fail(422, "SELECTION_UNAVAILABLE", message, [
         { field: result, message },
       ]);

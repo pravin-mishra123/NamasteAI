@@ -1,3 +1,4 @@
+import { ReceiptIcon } from "./receipt-viewer";
 import { amountInWords, numberInWords } from "./words";
 import { ExpenseActions } from "./actions";
 import Image from "next/image";
@@ -186,6 +187,9 @@ export function ExpenseList({
                     >
                       {e.title}
                     </a>
+                    {e.receiptMediaId && (
+                      <ReceiptIcon id={e.receiptMediaId} title={e.title} />
+                    )}
                     <small>Added by {e.createdBy}</small>
                   </th>
                   <td>

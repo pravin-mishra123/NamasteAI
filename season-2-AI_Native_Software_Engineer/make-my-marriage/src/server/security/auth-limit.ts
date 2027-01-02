@@ -49,6 +49,12 @@ export async function organizerLimit(accountId: string) {
     .digest("hex");
   return incrementWindow(key, 120, 60000);
 }
+export async function receiptUploadLimit(accountId: string) {
+  const key = createHash("sha256")
+    .update("receipt:upload:" + accountId)
+    .digest("hex");
+  return incrementWindow(key, 30, 60000);
+}
 async function incrementWindow(
   key: string,
   limit: number,

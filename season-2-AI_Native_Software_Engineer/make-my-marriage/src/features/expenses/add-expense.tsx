@@ -1,5 +1,6 @@
 "use client";
 
+import { ReceiptField } from "./receipt-field";
 import { amountInWords } from "./words";
 import type { findExpense } from "@/server/modules/expenses/service";
 import { finishExpense } from "./notice";
@@ -63,6 +64,7 @@ export function AddExpense({
     expenseDate: today,
     paidBy: original?.paidBy ?? "",
     eventId: original?.eventId ?? "",
+    receiptMediaId: original?.receiptMediaId ?? "",
     notes: original?.notes ?? "",
   });
   type Field = keyof typeof initial;
@@ -70,6 +72,7 @@ export function AddExpense({
   const preview = parseAmount(draft.amount);
   const [issues, errors] = useState<Partial<Record<Field, string>>>({});
   const [missing, setMissing] = useState(false);
+  const [blocked, block] = useState(false);
   const [busy, saving] = useState(false);
   const [error, warn] = useState("");
   const [leave, ask] = useState("");
@@ -81,6 +84,7 @@ export function AddExpense({
   const [revision, confirmRevision] = useState<ExpenseInput>();
   const [conflict, setConflict] = useState(false);
   const dirty =
+    blocked ||
     !!uncertain ||
     (Object.keys(initial) as Field[]).some((k) => draft[k] !== initial[k]);
   useEffect(() => {
@@ -152,7 +156,7 @@ export function AddExpense({
   }
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (busy || conflict || failure || (original && !dirty)) return;
+    if (blocked || busy || conflict || failure || (original && !dirty)) return;
     if (stale) {
       setFailure("stale");
       return;
@@ -161,6 +165,7 @@ export function AddExpense({
     const amountPaise = parseAmount(amount);
     const parsed = expenseCreate.safeParse({
       ...rest,
+      receiptMediaId: draft.receiptMediaId || undefined,
       amountPaise,
       eventId: eventId || undefined,
       notes: notes.trim() || undefined,
@@ -240,6 +245,7 @@ export function AddExpense({
             original
               ? {
                   ...input,
+                  receiptMediaId: input.receiptMediaId ?? null,
                   eventId: input.eventId ?? null,
                   notes: input.notes ?? null,
                 }
@@ -287,6 +293,11 @@ export function AddExpense({
           focus("save-error");
           return;
         }
+        if (detail.field === "receiptMediaId") {
+          errors({ receiptMediaId: detail.message });
+          focus("receiptMediaId");
+          return;
+        }
         if (detail.field === "eventId") setMissing(true);
         else {
           errors({ categoryId: detail.message });
@@ -302,7 +313,17 @@ export function AddExpense({
       }
       if (response.status !== (original ? 200 : 201)) return unknownOutcome();
       leaving.current = true;
-      finishExpense(weddingId, original ? "updated" : "added", back);
+      finishExpense(
+        weddingId,
+        !original
+          ? "added"
+          : original.receiptMediaId === input.receiptMediaId
+            ? "updated"
+            : input.receiptMediaId
+              ? "receiptChanged"
+              : "receiptRemoved",
+        back,
+      );
     } catch {
       unknownOutcome();
     } finally {
@@ -476,6 +497,17 @@ export function AddExpense({
               {hint("notes")}
               <small className="text-right">{draft.notes.length} / 2,000</small>
             </div>
+            <ReceiptField
+              original={original?.receiptMediaId}
+              value={draft.receiptMediaId}
+              title={draft.title}
+              current={current}
+              weddingId={weddingId}
+              change={(id) => change("receiptMediaId", id)}
+              block={block}
+              disabled={busy || !hydrated}
+              issue={issues.receiptMediaId}
+            />
             <div className="flex items-center gap-3 border-t pt-4 wrap-anywhere">
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary font-semibold text-primary">
                 {name
@@ -547,6 +579,7 @@ export function AddExpense({
                 <button
                   type="button"
                   className="block min-h-11 font-semibold underline"
+                  disabled={blocked}
                   onClick={() => submit(uncertain.input)}
                 >
                   Retry original expense
@@ -566,7 +599,11 @@ export function AddExpense({
               className={ui.primary}
               type="submit"
               disabled={
-                conflict || !!failure || stale || (!!original && !dirty)
+                blocked ||
+                conflict ||
+                !!failure ||
+                stale ||
+                (!!original && !dirty)
               }
             >
               {busy ? (

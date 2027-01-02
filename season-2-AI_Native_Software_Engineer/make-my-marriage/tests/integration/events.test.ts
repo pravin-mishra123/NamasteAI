@@ -1,3 +1,8 @@
+import {
+  GET as receiptFile,
+  POST as uploadReceipt,
+} from "@/app/api/v1/expenses/receipts/route";
+import { ExpenseReceipt } from "@/server/modules/expenses/model";
 import { GET as report } from "@/app/api/v1/expenses/summary/route";
 import { expenseSummary } from "@/server/modules/expenses/summary";
 import {
@@ -49,7 +54,9 @@ import {
   DELETE as deleteExpense,
 } from "@/app/api/v1/expenses/[id]/route";
 import { changeExpense } from "@/server/modules/expenses/service";
-import { Category } from "@/server/modules/wedding/models";
+import { releaseExpiredReceipts } from "@/server/modules/expenses/receipt-quota";
+import { receiptChunkSize, receiptLimit } from "@/lib/contracts/expenses";
+import { Category, Wedding } from "@/server/modules/wedding/models";
 import { POST as importChecklist } from "@/app/api/v1/tasks/starter/route";
 import { importedIds } from "@/server/modules/tasks/starter";
 import { taskSummary } from "@/server/modules/tasks/service";
@@ -484,6 +491,11 @@ test("the deployment CLI creates task and expense indexes with auto-indexing dis
   const client = await mongoose.mongo.MongoClient.connect(db.getUri());
   try {
     const indexes = await client.db(name).collection("tasks").indexes();
+    expect(
+      await client.db(name).collection("expenseReceipts").indexes(),
+    ).toContainEqual(
+      expect.objectContaining({ key: { expiresAt: 1 }, expireAfterSeconds: 0 }),
+    );
     expect(
       await client.db(name).collection("expenses").indexes(),
     ).toContainEqual(
@@ -1600,4 +1612,297 @@ test("expense history combines literal search, event and date filters with preci
   headers["X-Expected-Wedding-Id"] = other.id;
   expect((await edit(id, tag)).status).toBe(404);
   expect((await list(search)).pagination.totalPaise).toBe("0");
+}, 30000);
+test("receipt ownership, replay, revision protection and cleanup follow the expense", async () => {
+  const endpoint = origin + "/api/v1/expenses";
+  const get = (id: string) =>
+    receiptFile(new Request(endpoint + "/receipts?id=" + id));
+  token = undefined;
+  expect((await get("bad")).status).toBe(401);
+  const other = await organizer("receipt-other@example.com");
+  const wedding = await organizer("receipt-owner@example.com");
+  const owner = (await findAccount(token!))!;
+  const manager = (await signup({
+    name: "Helper",
+    email: "receipt-manager@example.com",
+    password: "a long test password",
+  }))!;
+  await User.updateOne(
+    { _id: manager.account.id },
+    { $set: { weddingId: wedding.id, role: "MANAGER" } },
+  );
+  const bytes = await sharp({
+    create: { width: 80, height: 120, channels: 3, background: "white" },
+  })
+    .png()
+    .toBuffer();
+  const headers = (id: string) => ({
+    origin,
+    "X-Expected-Account-Id": id,
+    "X-Expected-Wedding-Id": wedding.id,
+  });
+  const upload = (id: string, body = bytes, mime = "image/png") =>
+    uploadReceipt(
+      new Request(endpoint + "/receipts", {
+        method: "POST",
+        headers: {
+          ...headers(id),
+          "Content-Type": mime,
+          "X-Receipt-Name": "Venue%20fee.png",
+        },
+        body: new Uint8Array(body),
+      }),
+    );
+  expect((await upload(owner.id, bytes, "application/pdf")).status).toBe(415);
+  expect((await upload(owner.id, bytes, "image/jpeg")).status).toBe(422);
+  expect((await upload(owner.id, Buffer.from("broken"))).status).toBe(422);
+  token = manager.token;
+  expect((await upload(owner.id)).status).toBe(412);
+  const first = (await (await upload(manager.account.id)).json()).data.id;
+  const usage = async (usedBytes: number, reservedBytes: number) =>
+    expect((await Wedding.findById(wedding.id).lean())!.storage).toMatchObject({
+      usedBytes,
+      reservedBytes,
+    });
+  await usage(0, bytes.length);
+  expect((await get(first)).status).toBe(200);
+  token = wedding.token;
+  expect((await get(first)).status).toBe(404);
+  const [category] = await expenseCategories(wedding.id);
+  const key = crypto.randomUUID();
+  const save = (id: string, k = key) =>
+    saveExpense(
+      new Request(endpoint, {
+        method: "POST",
+        headers: {
+          ...headers(id),
+          "content-type": "application/json",
+          "Idempotency-Key": k,
+        },
+        body: JSON.stringify({
+          receiptMediaId: first,
+          title: "Venue",
+          paidBy: "Family",
+          amountPaise: 1200,
+          categoryId: category.id,
+          expenseDate: "2027-01-02",
+        }),
+      }),
+    );
+  expect((await save(owner.id)).status).toBe(422);
+  token = manager.token;
+  const result = await save(manager.account.id);
+  expect(result.status).toBe(201);
+  const { data } = await result.json();
+  expect(data.receiptMediaId).toBe(first);
+  await usage(bytes.length, 0);
+  expect((await save(manager.account.id, crypto.randomUUID())).status).toBe(
+    422,
+  );
+  const patch = (id: string, rev: number, body?: object) =>
+    (body ? patchExpense : deleteExpense)(
+      new Request(endpoint + "/" + data.id, {
+        method: body ? "PATCH" : "DELETE",
+        headers: {
+          ...headers(id),
+          "content-type": "application/json",
+          "If-Match": '"expense-' + data.id + "-" + rev + '"',
+        },
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id: data.id }) },
+    );
+  expect(
+    (await patch(manager.account.id, 0, { receiptMediaId: null })).status,
+  ).toBe(403);
+  token = other.token;
+  expect((await get(first)).status).toBe(404);
+  token = wedding.token;
+  const download = await get(first);
+  expect(download.headers.get("cache-control")).toContain("no-store");
+  expect(Buffer.from(await download.arrayBuffer())).toEqual(bytes);
+  expect((await patch(owner.id, 0, { title: "Edited" })).status).toBe(200);
+  const replacement = (await (await upload(owner.id)).json()).data.id;
+  expect(
+    (await patch(owner.id, 0, { receiptMediaId: replacement })).status,
+  ).toBe(412);
+  await usage(bytes.length, bytes.length);
+  expect((await get(first)).status).toBe(200);
+  expect(
+    (await patch(owner.id, 1, { receiptMediaId: replacement })).status,
+  ).toBe(200);
+  expect((await get(first)).status).toBe(404);
+  await usage(bytes.length, 0);
+  token = manager.token;
+  expect((await (await save(manager.account.id)).json()).data).toEqual(data);
+  expect((await get(replacement)).status).toBe(200);
+  token = wedding.token;
+  expect((await patch(owner.id, 2, { receiptMediaId: null })).status).toBe(200);
+  expect((await get(replacement)).status).toBe(404);
+  await usage(0, 0);
+  const last = (await (await upload(owner.id)).json()).data.id;
+  expect((await patch(owner.id, 3, { receiptMediaId: last })).status).toBe(200);
+  expect((await patch(owner.id, 4)).status).toBe(204);
+  await usage(0, 0);
+  expect(await ExpenseReceipt.countDocuments({ weddingId: wedding.id })).toBe(
+    0,
+  );
+}, 30000);
+
+async function receiptFixture(email: string) {
+  const wedding = await organizer(email);
+  const user = (await findAccount(wedding.token))!;
+  const endpoint = origin + "/api/v1/expenses/receipts";
+  const upload = (body: Buffer, total = body.length, offset = 0, id?: string) =>
+    uploadReceipt(
+      new Request(endpoint, {
+        method: "POST",
+        headers: {
+          origin,
+          "X-Expected-Wedding-Id": wedding.id,
+          "X-Expected-Account-Id": user.id,
+          "Content-Type": "image/png",
+          "X-Receipt-Size": String(total),
+          "X-Receipt-Offset": String(offset),
+          ...(id ? { "X-Receipt-Id": id } : {}),
+        },
+        body: new Uint8Array(body),
+      }),
+    );
+  return {
+    weddingId: wedding.id,
+    upload,
+    get: (id: string) => receiptFile(new Request(endpoint + "?id=" + id)),
+    usage: async () => (await Wedding.findById(wedding.id).lean())!.storage,
+  };
+}
+test("receipt quota serializes competing reservations and recovers expired space before or after TTL", async () => {
+  const { weddingId, upload, usage } =
+    await receiptFixture("quota@example.com");
+  const png = await sharp({
+    create: { width: 16, height: 16, channels: 3, background: "white" },
+  })
+    .png()
+    .toBuffer();
+  await Wedding.updateOne(
+    { _id: weddingId },
+    {
+      $set: {
+        "storage.quotaBytes": png.length + 12,
+        "storage.usedBytes": 10,
+        "storage.reservedBytes": 2,
+      },
+    },
+  );
+  expect(
+    (await Promise.all([upload(png), upload(png)])).map((r) => r.status).sort(),
+  ).toEqual([201, 409]);
+  expect(await usage()).toMatchObject({
+    usedBytes: 10,
+    reservedBytes: 2 + png.length,
+  });
+  await ExpenseReceipt.updateOne(
+    { weddingId },
+    { $set: { expiresAt: new Date(0) } },
+  );
+  await Wedding.updateOne(
+    { _id: weddingId },
+    { $set: { "storage.nextReceiptExpiry": new Date(0) } },
+  );
+  await releaseExpiredReceipts();
+  expect(await usage()).toMatchObject({ usedBytes: 10, reservedBytes: 2 });
+  expect((await upload(png)).status).toBe(201);
+  await ExpenseReceipt.deleteMany({ weddingId });
+  expect((await upload(png)).status).toBe(201);
+}, 30000);
+test("older receipts count toward the quota and the first chunk must fit in full", async () => {
+  const { weddingId, upload, usage } = await receiptFixture(
+    "old-receipts@example.com",
+  );
+  const user = (await findAccount(token!))!;
+  const original = await ExpenseReceipt.create({
+    weddingId,
+    uploaderId: user.id,
+    name: "historic.png",
+    mime: "image/png",
+    bytes: Buffer.alloc(100),
+  });
+  await Wedding.updateOne(
+    { _id: weddingId },
+    { $set: { "storage.quotaBytes": receiptChunkSize + 100 } },
+  );
+  const chunk = Buffer.alloc(receiptChunkSize);
+  const rejected = await upload(chunk, receiptChunkSize + 1);
+  expect(rejected.status).toBe(409);
+  expect((await rejected.json()).error.code).toBe("STORAGE_QUOTA");
+  expect(await usage()).toMatchObject({ usedBytes: 100, reservedBytes: 0 });
+  expect(await ExpenseReceipt.countDocuments({ weddingId })).toBe(1);
+  expect(
+    (await ExpenseReceipt.findOne({ weddingId, _id: original._id }))?.sizeBytes,
+  ).toBe(100);
+  await Wedding.updateOne(
+    { _id: weddingId },
+    { $inc: { "storage.quotaBytes": 1 } },
+  );
+  expect((await upload(chunk, receiptChunkSize + 1)).status).toBe(202);
+  expect(await usage()).toMatchObject({
+    usedBytes: 100,
+    reservedBytes: receiptChunkSize + 1,
+  });
+}, 30000);
+test("large receipt chunks reserve once, stay private until complete and stream byte-for-byte", async () => {
+  const { upload, get, usage } = await receiptFixture("chunks@example.com");
+  const png = await sharp({
+    create: { width: 1600, height: 1200, channels: 3, background: "white" },
+  })
+    .png({ compressionLevel: 0 })
+    .toBuffer();
+  const bytes = Buffer.concat([png, Buffer.alloc(receiptLimit - png.length)]);
+  const size = receiptChunkSize;
+  expect(size).toBeLessThan(4500000);
+  expect((await upload(bytes.subarray(0, size), receiptLimit + 1)).status).toBe(
+    413,
+  );
+  expect((await upload(bytes.subarray(0, size + 1))).status).toBe(413);
+  const first = await upload(bytes.subarray(0, size), bytes.length);
+  expect(first.status).toBe(202);
+  const {
+    data: { id },
+  } = await first.json();
+  expect(await usage()).toMatchObject({ reservedBytes: bytes.length });
+  expect((await get(id)).status).toBe(404);
+  const middle = () =>
+    upload(bytes.subarray(size, 2 * size), bytes.length, size, id);
+  expect((await middle()).status).toBe(202);
+  expect((await middle()).status).toBe(422);
+  expect(
+    (await upload(bytes.subarray(2 * size), bytes.length, 2 * size, id)).status,
+  ).toBe(201);
+  const response = await get(id);
+  expect(response.status).toBe(200);
+  expect(response.headers.has("content-length")).toBe(false);
+  const reader = response.body!.getReader();
+  let offset = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    expect(value.length).toBeLessThan(size);
+    expect(bytes.subarray(offset, offset + value.length).equals(value)).toBe(
+      true,
+    );
+    offset += value.length;
+  }
+  expect(offset).toBe(bytes.length);
+  const invalid = await upload(Buffer.alloc(size), size + 1);
+  expect(
+    (
+      await upload(
+        Buffer.alloc(1),
+        size + 1,
+        size,
+        (await invalid.json()).data.id,
+      )
+    ).status,
+  ).toBe(422);
+  expect(await usage()).toMatchObject({ reservedBytes: bytes.length });
 }, 30000);

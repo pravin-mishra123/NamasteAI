@@ -42,6 +42,9 @@ const wedding = new Schema(
       quotaBytes: { type: Number, default: 20_000_000_000 },
       usedBytes: counter,
       reservedBytes: counter,
+      receiptReservedBytes: counter,
+      receiptUsedBytes: counter,
+      nextReceiptExpiry: Date,
       photoCount: counter,
       reservedPhotoCount: counter,
       photoLimit: { type: Number, default: 5000 },
@@ -50,6 +53,7 @@ const wedding = new Schema(
   },
   options,
 );
+wedding.index({ "storage.nextReceiptExpiry": 1 });
 const website = new Schema(
   {
     weddingId: { ...weddingId, unique: true },

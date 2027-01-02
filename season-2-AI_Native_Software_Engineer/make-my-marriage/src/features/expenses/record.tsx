@@ -1,3 +1,4 @@
+import { ReceiptCard } from "./receipt-viewer";
 import { amountInWords } from "./words";
 import { Suspense } from "react";
 import {
@@ -254,6 +255,32 @@ async function RecordContent({
             </dd>
           </div>
         </dl>
+      </section>
+      <section className={s.info}>
+        <h2>Receipt</h2>
+        <div className="mt-4">
+          {row.receiptMediaId ? (
+            <ReceiptCard id={row.receiptMediaId} title={row.title} />
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              No receipt attached
+              {admin && (
+                <a
+                  className="font-semibold text-primary"
+                  href={
+                    expensePath(
+                      "/expenses/" + row.id + "/edit",
+                      context,
+                      true,
+                    ) + "#receipt"
+                  }
+                >
+                  Attach Receipt
+                </a>
+              )}
+            </div>
+          )}
+        </div>
       </section>
       <section className={s.info}>
         <h2>Record Information</h2>

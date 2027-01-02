@@ -20,6 +20,7 @@ const paymentFields = {
       new Date(value).toISOString().startsWith(value),
   },
   eventId: Schema.Types.ObjectId,
+  receiptMediaId: Schema.Types.ObjectId,
   paidBy: { ...required, maxlength: 160 },
   notes: { type: String, maxlength: 2000 },
 } as const;
@@ -51,3 +52,22 @@ schema.index(
 export type ExpenseRecord = InferSchemaType<typeof schema>;
 export const Expense: Model<ExpenseRecord> =
   models.Expense ?? model("Expense", schema, "expenses");
+const receiptSchema = new Schema(
+  {
+    weddingId: ref,
+    uploaderId: ref,
+    name: required,
+    mime: required,
+    bytes: { type: Buffer, required: true, select: false },
+    expiresAt: Date,
+    sizeBytes: Number,
+    pending: Boolean,
+    received: Number,
+  },
+  { strict: "throw" },
+);
+receiptSchema.index({ weddingId: 1, sizeBytes: 1, expiresAt: 1 });
+receiptSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+export const ExpenseReceipt: Model<InferSchemaType<typeof receiptSchema>> =
+  models.ExpenseReceipt ??
+  model("ExpenseReceipt", receiptSchema, "expenseReceipts");

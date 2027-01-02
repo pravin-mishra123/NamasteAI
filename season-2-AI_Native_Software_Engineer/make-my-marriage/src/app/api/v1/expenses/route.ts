@@ -60,9 +60,11 @@ async function handle(request: Request) {
       );
     if (typeof result === "string") {
       const message =
-        result === "eventId"
-          ? "This event is no longer available. Select another event or remove the link."
-          : "This category is no longer available. Select another category.";
+        result === "receiptMediaId"
+          ? "This receipt is unavailable. Upload it again or remove it."
+          : result === "eventId"
+            ? "This event is no longer available. Select another event or remove the link."
+            : "This category is no longer available. Select another category.";
       return fail(422, "SELECTION_UNAVAILABLE", message, [
         { field: result, message },
       ]);

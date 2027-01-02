@@ -14,6 +14,7 @@ import { lockWedding } from "../wedding/lock";
 import { WeddingEvent } from "../events/model";
 import { Expense, type ExpenseRecord } from "./model";
 
+import { attachReceipt, discardReceipt } from "./receipts";
 type Row = ExpenseRecord & { _id: Types.ObjectId };
 function dto(row: Row) {
   return {
@@ -25,6 +26,7 @@ function dto(row: Row) {
     expenseDate: row.expenseDate,
     paidBy: row.paidBy,
     eventId: row.eventId?.toString(),
+    receiptMediaId: row.receiptMediaId?.toString(),
     notes: row.notes,
     createdBy: row.createdBy?.displayName,
     createdAt: row.createdAt.toISOString(),
@@ -95,6 +97,9 @@ export async function createExpense(
         eventId: original.eventId
           ? new Types.ObjectId(original.eventId)
           : undefined,
+        receiptMediaId: original.receiptMediaId
+          ? new Types.ObjectId(original.receiptMediaId)
+          : undefined,
         notes: original.notes,
         revision: 0,
         updatedAt: previous.createdAt,
@@ -118,6 +123,11 @@ export async function createExpense(
       }).session(session))
     )
       return "eventId" as const;
+    if (
+      input.receiptMediaId &&
+      !(await attachReceipt(weddingId, user.id, input.receiptMediaId, session))
+    )
+      return "receiptMediaId" as const;
     const record = await new Expense({
       ...input,
       creationSnapshot: input,
@@ -295,7 +305,19 @@ export async function changeExpense(
       }).session(session))
     )
       return "eventId" as const;
-    const { eventId, notes, ...fields } = patch ?? {};
+    const { eventId, notes, receiptMediaId, ...fields } = patch ?? {};
+    const previous = row.receiptMediaId?.toString();
+    if (
+      !patch ||
+      (receiptMediaId !== undefined && receiptMediaId !== previous)
+    ) {
+      if (
+        receiptMediaId &&
+        !(await attachReceipt(weddingId, user.id, receiptMediaId, session))
+      )
+        return "receiptMediaId" as const;
+      if (previous) await discardReceipt(weddingId, previous, session);
+    }
     const updated = await Expense.findOneAndUpdate(
       scope,
       {
@@ -303,11 +325,13 @@ export async function changeExpense(
         $set: patch
           ? {
               ...fields,
+              ...(receiptMediaId ? { receiptMediaId } : {}),
               ...(eventId ? { eventId } : {}),
               ...(notes ? { notes } : {}),
             }
           : { deletedAt: new Date() },
         $unset: {
+          ...(!patch || receiptMediaId === null ? { receiptMediaId: 1 } : {}),
           ...(eventId === null ? { eventId: 1 } : {}),
           ...(notes === null || notes === "" ? { notes: 1 } : {}),
         },
