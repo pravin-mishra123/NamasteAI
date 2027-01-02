@@ -373,14 +373,15 @@ Update allowed fields. Input: ExpensePatch. Output: Expense.
 
 Delete or archive according to dependency rules. Input: none. Output: no body.
 
-Phase 5 permits one optional image per expense. POST accepts receiptMediaId
+Phase 5 permits one optional image or PDF per expense. POST accepts receiptMediaId
 and PATCH accepts a staged ID, the unchanged ID or null for removal.
 Omitting the field on PATCH preserves the attachment. The existing expense
 permissions, revision and replay rules apply. Unavailable uploads return 422.
 
 **POST /api/v1/expenses/receipts** — O · 202 / 201
 
-Send raw JPEG, PNG or WebP up to 10 MiB and 40 MP with matching Content-Type,
+Send a JPEG, PNG, WebP (40 MP maximum) or unencrypted PDF (at least one
+page, no scripts or embedded files). All formats allow up to 10 MiB. Use matching Content-Type,
 percent-encoded X-Receipt-Name and expected account and wedding headers.
 Send sequential 4 MiB chunks (last chunk may be smaller). X-Receipt-Size
 is the total byte length and X-Receipt-Offset is the zero-based byte offset.

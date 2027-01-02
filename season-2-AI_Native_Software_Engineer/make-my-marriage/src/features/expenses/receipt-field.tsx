@@ -3,6 +3,7 @@ import { useRef, useState, useEffect } from "react";
 import { CloudUpload, Camera, Trash2, Replace, Undo2 } from "lucide-react";
 import {
   receiptTypes,
+  receiptImageTypes,
   receiptLimit,
   receiptChunkSize,
 } from "@/lib/contracts/expenses";
@@ -67,7 +68,7 @@ export function ReceiptField({
     if (!(files instanceof File) && files.length !== 1)
       return fail("Choose one receipt at a time.");
     if (!receiptTypes.includes(next.type))
-      return fail("Please upload a JPG, PNG or WebP image.");
+      return fail("Please upload a PDF, JPG, PNG or WebP file.");
     if (next.size > receiptLimit)
       return fail("Receipt must be 10 MB or smaller.");
     setFile(next);
@@ -141,7 +142,7 @@ export function ReceiptField({
           hidden
           key={String(c)}
           ref={c ? camera : picker}
-          accept={receiptTypes.join(",")}
+          accept={(c ? receiptImageTypes : receiptTypes).join(",")}
           capture={c ? "environment" : undefined}
           aria-label={c ? "Take photo" : "Choose receipt"}
           onChange={(e) => {
@@ -213,7 +214,7 @@ export function ReceiptField({
             </span>
             <b>Browse Files</b>
             <span className="text-xs text-muted-foreground">
-              JPG, PNG or WebP · Maximum 10 MB
+              PDF, JPG, PNG or WebP · Maximum 10 MB
             </span>
           </button>
         )}

@@ -49,10 +49,10 @@ Expense Management Phase 4 is complete and approved. Organizers can open
 [Expense Analytics](http://localhost:3000/expenses/analytics) and see
 recorded spending on [Wedding Overview](http://localhost:3000/dashboard#expenses).
 Phase 5 receipt management is complete and approved. Use
-[Add Expense](http://localhost:3000/expenses/new) to attach an image.
+[Add Expense](http://localhost:3000/expenses/new) to attach an image or PDF.
 Private receipts use temporary MongoDB storage until the planned R2 migration.
 Uploads reserve wedding storage and use 4 MiB requests. Authorized downloads
-stream the original image.
+stream the original file.
 
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
 Signed-in visitors can continue setup or go directly to their dashboard.
@@ -840,4 +840,21 @@ Adding credentials alone will not switch the storage provider.
   lint, type checking and the production build passed.
 - Phase 5 was approved after the upload and storage quota fixes.
   Physical camera and touch testing, Cloudflare R2 migration and expense
-  export remain pending. PDF receipts are deferred.
+  export remain pending.
+
+### 2027-01-02 — PDF receipt support
+
+- Organizers can upload and download multi-page PDF receipts up to 10 MiB.
+  Admins and Co-Admins can replace an image with a PDF or vice versa.
+  Preview PDF pages directly in the receipt viewer using the built-in
+  page controls and zoom. Download saves the original file. Rotation
+  remains image-only.
+- The server checks PDF structure and rejects encrypted files, scripts and
+  embedded attachments. The same wedding access, storage and expiry rules
+  apply to images and PDFs.
+- All 66 unit and 49 integration tests passed. Verified image-to-PDF
+  replacement, quota accounting, byte-for-byte download with the correct
+  filename, removal and rejection of mislabeled, truncated and scripted
+  files. Chrome checks at 412 and 1280 px verified that both pages of a
+  sample PDF rendered, zoom worked and Download retained white text before
+  and during hover. Live deployment checks remain pending.

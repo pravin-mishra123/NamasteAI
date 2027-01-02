@@ -74,7 +74,8 @@ export function expensePath(
   if (details) params.set("from", "details");
   return path + "?" + params;
 }
-export const receiptTypes = ["image/jpeg", "image/png", "image/webp"];
+export const receiptImageTypes = ["image/jpeg", "image/png", "image/webp"];
+export const receiptTypes = [...receiptImageTypes, "application/pdf"];
 // Keep each binary request below Vercel's default 4.5 MB body limit.
 export const receiptChunkSize = 4 * 1024 * 1024;
 export const receiptLimit = 10 * 1024 * 1024;

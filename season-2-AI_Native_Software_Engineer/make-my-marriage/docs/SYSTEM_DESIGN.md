@@ -191,8 +191,8 @@ Browser -> R2: fetch authorized media
 Use private buckets, restricted CORS, server-generated object keys and least-privilege credentials. Never proxy full photos through Vercel. Signed PUT alone is not a hard size cap: verify actual size and file signature, reject malformed or oversized objects, bound decoding pixels/memory and clean abandoned uploads. Use staging keys and publish to distinct final keys so replay of a PUT cannot overwrite validated media. Reserve quotas atomically; reconcile actual bytes and derivative sizes. Limit signing abuse; assess an upload gateway if hard pre-upload byte enforcement is needed.
 
 Until private R2 is configured, expense receipts use temporary MongoDB
-storage. The browser splits each image into requests of at most 4 MiB.
-The server reserves the declared total, validates the assembled image
+storage. The browser splits each image or PDF into requests of at most 4 MiB.
+The server reserves the declared total, validates the assembled file
 and streams authorized downloads in 64 KiB chunks. Keep receipt IDs
 stable when switching to direct private object transfers.
 

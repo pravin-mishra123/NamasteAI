@@ -5,6 +5,7 @@ import { lockWedding } from "../wedding/lock";
 import { reconcileReceipts } from "./receipt-quota";
 import sharp from "sharp";
 import { receiptTypes, receiptLimit } from "@/lib/contracts/expenses";
+import { validatePdf } from "./receipt-pdf";
 import { ExpenseReceipt } from "./model";
 
 function filename(encoded: string, mime: string) {
@@ -25,12 +26,15 @@ function filename(encoded: string, mime: string) {
     .slice(0, 145)
     .join("");
   return (
-    (stem || "receipt") + "." + (mime === "image/jpeg" ? "jpg" : mime.slice(6))
+    (stem || "receipt") +
+    "." +
+    (mime === "image/jpeg" ? "jpg" : mime.split("/")[1])
   );
 }
 
-async function validImage(bytes: Buffer, mime: string) {
+async function validReceipt(bytes: Buffer, mime: string) {
   try {
+    if (mime === "application/pdf") return await validatePdf(bytes);
     const image = sharp(bytes, {
       limitInputPixels: 40000000,
       failOn: "warning",
@@ -86,7 +90,7 @@ export async function stageReceipt(
     const previous = await ExpenseReceipt.findOne(scope).select("+bytes");
     if (!previous) return null;
     const bytes = Buffer.concat([previous.bytes, chunk]);
-    if (!pending && !(await validImage(bytes, mime))) {
+    if (!pending && !(await validReceipt(bytes, mime))) {
       await mongoose.connection.transaction(async (session) => {
         if (!(await lockWedding(user, weddingId, session, "expenseSequence")))
           return;
@@ -101,7 +105,7 @@ export async function stageReceipt(
     );
     return result.matchedCount ? { id, pending } : null;
   }
-  if (!pending && !(await validImage(chunk, mime))) return null;
+  if (!pending && !(await validReceipt(chunk, mime))) return null;
   await ExpenseReceipt.init();
   return mongoose.connection.transaction(async (session) => {
     if (!(await lockWedding(user, weddingId, session, "expenseSequence")))

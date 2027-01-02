@@ -1653,7 +1653,21 @@ test("receipt ownership, replay, revision protection and cleanup follow the expe
         body: new Uint8Array(body),
       }),
     );
-  expect((await upload(owner.id, bytes, "application/pdf")).status).toBe(415);
+  expect((await upload(owner.id, bytes, "text/plain")).status).toBe(415);
+  expect((await upload(owner.id, bytes, "application/pdf")).status).toBe(422);
+  const { PDFDocument } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  doc.addPage();
+  const pdf = Buffer.from(await doc.save());
+  expect(
+    (await upload(owner.id, pdf.subarray(0, -20), "application/pdf")).status,
+  ).toBe(422);
+  doc.addJavaScript("test", "void 0");
+  expect(
+    (await upload(owner.id, Buffer.from(await doc.save()), "application/pdf"))
+      .status,
+  ).toBe(422);
   expect((await upload(owner.id, bytes, "image/jpeg")).status).toBe(422);
   expect((await upload(owner.id, Buffer.from("broken"))).status).toBe(422);
   token = manager.token;
@@ -1722,20 +1736,28 @@ test("receipt ownership, replay, revision protection and cleanup follow the expe
   expect(download.headers.get("cache-control")).toContain("no-store");
   expect(Buffer.from(await download.arrayBuffer())).toEqual(bytes);
   expect((await patch(owner.id, 0, { title: "Edited" })).status).toBe(200);
-  const replacement = (await (await upload(owner.id)).json()).data.id;
+  const replacement = (
+    await (await upload(owner.id, pdf, "application/pdf")).json()
+  ).data.id;
   expect(
     (await patch(owner.id, 0, { receiptMediaId: replacement })).status,
   ).toBe(412);
-  await usage(bytes.length, bytes.length);
+  await usage(bytes.length, pdf.length);
   expect((await get(first)).status).toBe(200);
   expect(
     (await patch(owner.id, 1, { receiptMediaId: replacement })).status,
   ).toBe(200);
   expect((await get(first)).status).toBe(404);
-  await usage(bytes.length, 0);
+  await usage(pdf.length, 0);
   token = manager.token;
   expect((await (await save(manager.account.id)).json()).data).toEqual(data);
-  expect((await get(replacement)).status).toBe(200);
+  const receiptPdf = await get(replacement);
+  expect(receiptPdf.status).toBe(200);
+  expect(receiptPdf.headers.get("content-type")).toBe("application/pdf");
+  expect(receiptPdf.headers.get("content-disposition")).toContain(
+    "Venue%20fee.pdf",
+  );
+  expect(Buffer.from(await receiptPdf.arrayBuffer())).toEqual(pdf);
   token = wedding.token;
   expect((await patch(owner.id, 2, { receiptMediaId: null })).status).toBe(200);
   expect((await get(replacement)).status).toBe(404);

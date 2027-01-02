@@ -6,6 +6,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { PdfPreview } from "./pdf-preview";
 import Image from "next/image";
 import { Dialog } from "radix-ui";
 import {
@@ -19,12 +20,14 @@ import {
   X,
   LoaderCircle,
   FileWarning,
+  FileText,
   Paperclip,
 } from "lucide-react";
 import { redirectAfterSessionEnd } from "../auth/session-sync";
+import { receiptTypes } from "@/lib/contracts/expenses";
 import s from "./receipts.module.css";
 export const receiptEndpoint = "/api/v1/expenses/receipts";
-type FileData = { url: string; name: string; size: number };
+type FileData = { pdf: boolean; url: string; name: string; size: number };
 export function sizeText(size: number) {
   return size >= 1048576
     ? (size / 1048576).toFixed(1) + " MB"
@@ -37,13 +40,18 @@ async function fetchFile(id: string, signal: AbortSignal) {
   });
   if (res.status === 401) redirectAfterSessionEnd("/access-check");
   if (res.status === 404) throw new Error("missing");
-  if (!res.ok || !res.headers.get("Content-Type")?.startsWith("image/"))
+  if (!res.ok || !receiptTypes.includes(res.headers.get("Content-Type") ?? ""))
     throw new Error("unavailable");
   const name = decodeURIComponent(
     res.headers.get("X-Receipt-Name") ?? "receipt",
   );
   const blob = await res.blob();
-  return { url: URL.createObjectURL(blob), name, size: blob.size };
+  return {
+    pdf: blob.type === "application/pdf",
+    url: URL.createObjectURL(blob),
+    name,
+    size: blob.size,
+  };
 }
 export function useReceiptActions(id: string, title: string) {
   const [open, show] = useState(false);
@@ -107,17 +115,24 @@ export function useReceiptActions(id: string, title: string) {
               type="button"
               disabled={busy}
               onClick={download}
+              className={s.download}
               aria-label="Download receipt"
             >
               <Download size={19} />
-              <span className="hidden sm:inline">Download</span>
+              <span>Download</span>
             </button>
             <Dialog.Close aria-label="Close receipt preview">
               <X size={21} />
             </Dialog.Close>
           </header>
           <ReceiptFile id={id} key={id}>
-            {(file) => <Canvas file={file} />}
+            {(file) =>
+              file.pdf ? (
+                <PdfPreview url={file.url} name={file.name} />
+              ) : (
+                <Canvas file={file} />
+              )
+            }
           </ReceiptFile>
           {notification}
         </Dialog.Content>
@@ -206,6 +221,14 @@ export function ReceiptIcon({ id, title }: { id: string; title: string }) {
     </>
   );
 }
+function PdfBadge() {
+  return (
+    <span className="flex flex-col items-center gap-1 text-sm font-semibold text-primary">
+      <FileText aria-hidden size={32} />
+      PDF
+    </span>
+  );
+}
 export function ReceiptCard({
   id,
   title,
@@ -229,13 +252,17 @@ export function ReceiptCard({
               onClick={preview}
               aria-label="Preview receipt"
             >
-              <Image
-                unoptimized
-                src={file.url}
-                alt=""
-                fill
-                className="object-contain"
-              />
+              {file.pdf ? (
+                <PdfBadge />
+              ) : (
+                <Image
+                  unoptimized
+                  src={file.url}
+                  alt=""
+                  fill
+                  className="object-contain"
+                />
+              )}
             </button>
             <div className="min-w-0 flex-1">
               <strong>{file.name}</strong>
@@ -246,7 +273,11 @@ export function ReceiptCard({
               <div className={s.actions}>
                 <button type="button" onClick={preview}>
                   <Eye size={16} />
-                  {children ? "Preview" : "View Receipt"}
+                  {file.pdf
+                    ? "Preview PDF"
+                    : children
+                      ? "Preview"
+                      : "View Receipt"}
                 </button>
                 {saved && (
                   <button type="button" disabled={busy} onClick={download}>

@@ -58,14 +58,10 @@ async function handle(request: Request) {
       return fail(
         415,
         "INVALID_IMAGE",
-        "Please upload a JPG, PNG or WebP image.",
+        "Please upload a PDF, JPG, PNG or WebP file.",
       );
     const tooLarge = () =>
-      fail(
-        413,
-        "TOO_LARGE",
-        "Use the receipt uploader for images up to 10 MB.",
-      );
+      fail(413, "TOO_LARGE", "Use the receipt uploader for files up to 10 MB.");
     if (Number(request.headers.get("content-length")) > receiptChunkSize)
       return tooLarge();
     const reader = request.body.getReader();
@@ -113,14 +109,16 @@ async function handle(request: Request) {
       return fail(
         409,
         "STORAGE_QUOTA",
-        "There isn’t enough wedding storage for this receipt. Free up space or choose a smaller image.",
+        "There isn’t enough wedding storage for this receipt. Free up space or choose a smaller file.",
       );
     return result
       ? ok({ id: result.id }, result.pending ? 202 : 201)
       : fail(
           422,
-          "INVALID_IMAGE",
-          "This image could not be opened. Choose a still image up to 40 megapixels.",
+          mime === "application/pdf" ? "INVALID_PDF" : "INVALID_IMAGE",
+          mime === "application/pdf"
+            ? "Choose a valid, unlocked PDF without scripts or embedded files."
+            : "This image could not be opened. Choose a still image up to 40 megapixels.",
         );
   } catch {
     return fail(

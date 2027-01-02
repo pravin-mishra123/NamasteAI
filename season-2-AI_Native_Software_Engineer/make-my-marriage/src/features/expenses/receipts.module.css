@@ -185,6 +185,26 @@
   border-radius: 8px;
   min-width: 44px;
 }
+.viewer .download {
+  color: white;
+  background: var(--primary);
+  padding-inline: 12px;
+}
+.viewer .download:hover {
+  background: #582136;
+}
+.pdf {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #30292d;
+}
+.pdf canvas {
+  flex: none;
+  margin: auto;
+  max-width: none;
+}
 .viewer button:disabled {
   opacity: 0.4;
   cursor: default;
