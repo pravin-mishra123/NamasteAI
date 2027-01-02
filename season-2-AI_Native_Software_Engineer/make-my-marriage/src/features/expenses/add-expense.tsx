@@ -1,4 +1,5 @@
 "use client";
+
 import { amountInWords } from "./words";
 import type { findExpense } from "@/server/modules/expenses/service";
 import { finishExpense } from "./notice";
@@ -7,6 +8,7 @@ import { useState, useRef, useEffect, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, IndianRupee, Check, LoaderCircle } from "lucide-react";
 import {
+  expenseBackLabel,
   expenseCreate,
   expenseTag,
   recordTime,
@@ -320,7 +322,7 @@ export function AddExpense({
         <ArrowLeft size={17} />
         {original && back.startsWith("/expenses/")
           ? "Back to Expense Details"
-          : "Back to Expenses"}
+          : expenseBackLabel(back)}
       </a>
       <h1>{original ? "Edit Expense" : "Add Expense"}</h1>
       <p className="mt-1 mb-6 text-muted-foreground">

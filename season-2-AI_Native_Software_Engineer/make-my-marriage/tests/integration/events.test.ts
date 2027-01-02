@@ -1,3 +1,5 @@
+import { GET as report } from "@/app/api/v1/expenses/summary/route";
+import { expenseSummary } from "@/server/modules/expenses/summary";
 import {
   GET as listCategories,
   POST as addCategory,
@@ -766,6 +768,86 @@ test("expenses validate links and identity, protect retries and total every page
   expect((await (await get()).json()).data).toEqual([]);
   expect((await post()).status).toBe(412);
 });
+
+test("expense analytics groups actual payments, isolates weddings and keeps historical labels", async () => {
+  const get = (search = "") =>
+    report(new Request(origin + "/api/v1/expenses/summary" + search));
+  token = undefined;
+  expect((await get()).status).toBe(401);
+  const other = await organizer("another-report@example.com");
+  const owner = await organizer("report@example.com");
+  const user = (await findAccount(owner.token))!;
+  const [category] = await expenseCategories(owner.id);
+  const event = (await (await add()).json()).data;
+  const sample = {
+    weddingId: owner.id,
+    categoryId: category.id,
+    title: "Flowers",
+    expenseDate: "2027-02-01",
+    amountPaise: 10,
+    paidBy: "Family",
+    createdBy: { userId: user.id, displayName: user.name },
+    requestHash: "private",
+  };
+  await Expense.insertMany(
+    [
+      { ...sample, eventId: event.id },
+      { ...sample, amountPaise: 11, expenseDate: "2027-02-02" },
+      { ...sample, deletedAt: new Date(), amountPaise: 99 },
+    ].map((row) => ({ ...row, idempotencyKey: crypto.randomUUID() })),
+  );
+  await Category.updateOne(
+    { weddingId: owner.id, _id: category.id },
+    { $set: { archived: true } },
+  );
+  await WeddingEvent.updateOne(
+    { weddingId: owner.id, _id: event.id },
+    { $set: { status: "CANCELLED" } },
+  );
+  expect((await get("?start=2027-02-02&end=2027-02-01")).status).toBe(400);
+  const response = await get();
+  expect(response.status).toBe(200);
+  const { data } = await response.json();
+  expect(data).toMatchObject({
+    count: 2,
+    totalPaise: "21",
+    averagePaise: "11",
+    categories: [{ name: category.name + " (Archived)", paise: "21" }],
+    events: [
+      { id: "none", paise: "11" },
+      { name: event.name + " (Cancelled)", paise: "10" },
+    ],
+  });
+  expect(data.days).toHaveLength(2);
+  expect(data.top[0].amountPaise).toBe(11);
+  expect(JSON.stringify(data)).not.toContain("requestHash");
+  expect(
+    (await (await get("?eventId=none&start=2027-02-02&end=2027-02-02")).json())
+      .data.totalPaise,
+  ).toBe("11");
+  expect(
+    (
+      await (
+        await get("?categoryId=" + category.id + "&eventId=" + event.id)
+      ).json()
+    ).data.count,
+  ).toBe(1);
+  const overview = await expenseSummary(
+    { id: owner.id, timezone: "Asia/Kolkata" },
+    {},
+    true,
+  );
+  expect(overview.totalPaise).toBe(data.totalPaise);
+  expect(overview.recent).toHaveLength(2);
+  token = other.token;
+  expect((await (await get()).json()).data).toMatchObject({
+    count: 0,
+    totalPaise: "0",
+    events: [],
+    categories: [],
+    recent: [],
+  });
+}, 30000);
 
 test("starter imports are scoped, atomic, repeatable and safe across overlapping selections", async () => {
   const first = await organizer("first-starter@example.com");

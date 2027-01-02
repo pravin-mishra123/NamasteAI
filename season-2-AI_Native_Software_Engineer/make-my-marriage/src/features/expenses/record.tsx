@@ -7,6 +7,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import {
+  expenseBackLabel,
   expenseBrowse,
   expensePath,
   type ExpenseQuery,
@@ -82,7 +83,7 @@ async function RecordContent({
   edit: boolean;
   fromDetails: boolean;
 }) {
-  const list = expensePath("/expenses", context);
+  const list = context.source ?? expensePath("/expenses", context);
   const view = expensePath("/expenses/" + encodeURIComponent(id), context);
   const back = (
     <a
@@ -90,7 +91,7 @@ async function RecordContent({
       className="mb-3 inline-flex min-h-11 items-center gap-2 font-medium text-primary"
     >
       <ArrowLeft size={17} />
-      Back to Expenses
+      {expenseBackLabel(list)}
     </a>
   );
   if (edit && !admin)

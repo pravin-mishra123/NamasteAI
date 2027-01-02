@@ -42,7 +42,7 @@ export function removeExpenseFilter(
 }
 export function expenseBrowse(params: ExpenseParams) {
   const { page, limit, q, categoryId, eventId, start, end, sort } = params;
-  return (
+  const query =
     expenseQuery.safeParse({
       page,
       limit,
@@ -52,8 +52,13 @@ export function expenseBrowse(params: ExpenseParams) {
       start,
       end,
       sort,
-    }).data ?? expenseQuery.parse({})
-  );
+    }).data ?? expenseQuery.parse({});
+  const report = internalReport(params.report);
+  const source =
+    params.source === "/dashboard"
+      ? "/dashboard"
+      : internalReport(params.source);
+  return { ...query, ...(report && { report }), ...(source && { source }) };
 }
 export function expensePath(
   path: string,
@@ -87,7 +92,10 @@ export const expenseCreate = z.strictObject({
   notes: z.string().trim().max(2000, "Use up to 2,000 characters.").optional(),
 });
 export type ExpenseInput = z.output<typeof expenseCreate>;
-export type ExpenseQuery = z.output<typeof expenseQuery>;
+export type ExpenseQuery = z.output<typeof expenseQuery> & {
+  report?: string;
+  source?: string;
+};
 export function parseAmount(value: string): number | string {
   const amount = value.trim();
   if (!amount) return "Enter an amount.";
@@ -129,4 +137,79 @@ export function recordTime(timestamp: string, timeZone: string) {
     timeStyle: "short",
     timeZone,
   });
+}
+export const summaryQuery = z
+  .strictObject({
+    start: z.iso.date().optional(),
+    end: z.iso.date().optional(),
+    categoryId: id.toLowerCase().optional(),
+    eventId: z.union([id.toLowerCase(), z.literal("none")]).optional(),
+  })
+  .refine((v) => !v.start || !v.end || v.start <= v.end);
+export type SummaryQuery = z.output<typeof summaryQuery>;
+export type ReportQuery = SummaryQuery & {
+  breakdown?: "categories" | "events";
+  interval?: "daily" | "weekly" | "monthly";
+};
+export function reportPath(query: ReportQuery = {}) {
+  const params = new URLSearchParams();
+  for (const key of [
+    "start",
+    "end",
+    "categoryId",
+    "eventId",
+    "interval",
+    "breakdown",
+  ] as const) {
+    const value = query[key];
+    if (value) params.set(key, value);
+  }
+  return "/expenses/analytics" + (params.size ? "?" + params : "");
+}
+export function reportQuery(params: ExpenseParams): ReportQuery | undefined {
+  const { start, end, categoryId, eventId, breakdown, interval } = params;
+  const filter = summaryQuery.safeParse({ start, end, categoryId, eventId });
+  if (!filter.success) return;
+  return {
+    ...filter.data,
+    breakdown:
+      breakdown === "categories" || breakdown === "events"
+        ? breakdown
+        : undefined,
+    interval:
+      interval === "daily" || interval === "weekly" || interval === "monthly"
+        ? interval
+        : undefined,
+  };
+}
+function internalReport(value: ExpenseParams[string]) {
+  if (
+    typeof value !== "string" ||
+    value.split("?")[0] !== "/expenses/analytics"
+  )
+    return;
+  const parsed = reportQuery(
+    Object.fromEntries(
+      new URLSearchParams(value.slice(value.indexOf("?") + 1)),
+    ),
+  );
+  return parsed && reportPath(parsed);
+}
+export function historyPath(q: ReportQuery, change: SummaryQuery = {}) {
+  const { start, end, categoryId, eventId } = q;
+  return expensePath("/expenses", {
+    page: 1,
+    limit: 10,
+    start,
+    end,
+    categoryId,
+    eventId,
+    ...change,
+    report: reportPath(q),
+  });
+}
+export function expenseBackLabel(back: string) {
+  if (back === "/dashboard") return "Back to Overview";
+  if (back.split("?")[0] === "/expenses/analytics") return "Back to Analytics";
+  return "Back to Expenses";
 }

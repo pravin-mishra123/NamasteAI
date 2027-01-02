@@ -1,3 +1,7 @@
+import { Suspense } from "react";
+import { ExpenseNotice } from "@/features/expenses/notice";
+import { ExpenseOverview } from "@/features/expenses/overview";
+import { SummaryLoading } from "@/features/expenses/analytics";
 import { redirect } from "next/navigation";
 import { countEvents } from "@/server/modules/events/schedule";
 import { workspaceAccount } from "@/server/auth/workspace";
@@ -39,7 +43,15 @@ export default async function Dashboard() {
       initial={wedding}
       status={status}
       eventCount={eventCount}
-      progress={<TaskProgress summary={summary} />}
+      progress={
+        <>
+          <TaskProgress summary={summary} />
+          <ExpenseNotice weddingId={wedding.id} />
+          <Suspense fallback={<SummaryLoading />}>
+            <ExpenseOverview wedding={wedding} />
+          </Suspense>
+        </>
+      }
     />
   );
 }

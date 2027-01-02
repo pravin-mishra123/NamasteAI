@@ -46,7 +46,7 @@ export function ExpenseActions({
   const url = "/expenses/" + row.id;
   const view = expensePath(url, context);
   const edit = expensePath(url + "/edit", context, details);
-  const list = expensePath("/expenses", context);
+  const list = context.source ?? expensePath("/expenses", context);
   if (!admin)
     return details ? null : (
       <a

@@ -1,6 +1,6 @@
 # Make My Marriage project status
 
-Last updated 2027-01-01
+Last updated 2027-01-02
 
 ## Current status
 
@@ -45,7 +45,9 @@ and delete any expense in their wedding.
 Expense Management Phase 3 is complete and approved. Organizers can
 search, filter and sort expenses. Admins and Co-Admins can also
 [manage expense categories](http://localhost:3000/expenses/categories).
-Phase 4 will cover expense analytics.
+Expense Management Phase 4 is complete and approved. Organizers can open
+[Expense Analytics](http://localhost:3000/expenses/analytics) and see
+recorded spending on [Wedding Overview](http://localhost:3000/dashboard#expenses).
 
 Visitors can explore the homepage and [create an account](http://localhost:3000/signup).
 Signed-in visitors can continue setup or go directly to their dashboard.
@@ -769,3 +771,35 @@ Adding credentials alone will not switch the storage provider.
   sidebar. A failed login leaves the preference unchanged. All 61 unit tests
   and 7 authentication integration tests passed, along with formatting,
   lint, type checking and the production build.
+
+## 2027-01-02 — Expense Management Phase 4
+
+- Reviewed the Stitch dashboard, drill-down and Wedding Overview designs.
+  Expense History and Analytics share the organizer layout and view switcher.
+- All organizers can review totals, counts, average and highest expenses,
+  the five largest payments, category and event breakdowns and daily,
+  weekly or monthly trends. Select a date range or open matching history
+  from a chart. Archived categories, cancelled events and expenses without
+  an event remain identifiable. Weeks start Monday.
+- Wedding Overview shows the total, three leading categories and three
+  recently added expenses. Add and detail links return to Overview.
+  Existing Admin-only edit and delete permissions are unchanged.
+- The summary API uses the signed-in wedding, excludes deleted expenses and
+  uses exact paise totals. Vendor grouping awaits vendor links. Receipts
+  and export remain separate work. Cloudflare R2 is required for receipts.
+- Chrome checks with a temporary database covered empty and populated views,
+  custom date validation, trend and category links to matching history,
+  both breakdowns, long titles and Overview links to Add and Details.
+  Layouts fit at 320, 412, 768, 1024, 1280 and 1440 px in emulation.
+  Physical devices remain unverified.
+- All 45 integration tests passed. Coverage includes
+  wedding isolation, rounding, deleted expenses and historical labels.
+  Signed-out requests redirect to login or return 401 from the API.
+- Phase 4 review fixes verified in Chrome with an isolated database. Retry
+  recovered the dashboard summary after a simulated failure. Keyboard focus
+  and hover preview chart points without changing the selected period.
+  Selecting January and tabbing past later months opened January history.
+  All 66 unit tests passed, including singular and plural accessible labels
+  for daily, weekly and monthly trends.
+- Phase 4 was approved after code review and manual QA fixes. Formatting,
+  lint, type checking and the production build passed.

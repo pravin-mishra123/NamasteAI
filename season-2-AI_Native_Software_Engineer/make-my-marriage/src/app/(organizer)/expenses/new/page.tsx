@@ -27,7 +27,7 @@ export default async function NewExpense({
           timezone={wedding.timezone}
           today={Temporal.Now.plainDateISO(wedding.timezone).toString()}
           categories={categories}
-          back={expensePath("/expenses", query)}
+          back={query.source ?? expensePath("/expenses", query)}
         />
       ) : (
         <p role="alert">

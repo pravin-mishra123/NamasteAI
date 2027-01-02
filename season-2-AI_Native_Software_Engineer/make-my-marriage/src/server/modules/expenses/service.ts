@@ -319,6 +319,10 @@ export async function changeExpense(
 }
 export async function expenseOptions(weddingId: string, timezone: string) {
   await ensureExpenseDefaults(weddingId);
+  const { categories, events } = await expenseLabels(weddingId, timezone);
+  return { categories, events: events.map(({ id, name }) => ({ id, name })) };
+}
+export async function expenseLabels(weddingId: string, timezone: string) {
   const [categories, events] = await Promise.all([
     Category.find({ weddingId, kind: "EXPENSE" })
       .select("name archived")
@@ -357,6 +361,7 @@ export async function expenseOptions(weddingId: string, timezone: string) {
         }
         return {
           id: String(e._id),
+          date: local.format(e.startsAt),
           name: name + (e.status === "CANCELLED" ? " (Cancelled)" : ""),
         };
       }),

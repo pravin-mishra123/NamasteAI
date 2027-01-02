@@ -1,3 +1,5 @@
+import { dates, periods } from "@/features/expenses/periods";
+import { historyPath, reportPath, reportQuery } from "@/lib/contracts/expenses";
 import { amountInWords, numberInWords } from "@/features/expenses/words";
 import { expect, test } from "vitest";
 import {
@@ -117,4 +119,58 @@ test("expense counts and INR amounts use Indian number words without rounding pa
   expect(amountInWords("10000000000000001")).toBe(
     "one hundred lakh crore rupees and one paisa",
   );
+});
+test("analytics uses inclusive calendar dates, Monday weeks and clips drill-downs to the selected range", () => {
+  expect(dates("2028-02-29")[1]).toMatchObject({
+    start: "2028-02-23",
+    end: "2028-02-29",
+  });
+  const days = [
+    { id: "2027-01-03", count: 2, paise: "9007199254740991" },
+    { id: "2027-01-04", count: 1, paise: "12" },
+  ];
+  const weekly = periods(days, {
+    start: "2027-01-02",
+    end: "2027-01-05",
+    interval: "weekly",
+  });
+  expect(weekly.length).toBe(2);
+  expect(weekly.at(0)).toMatchObject({
+    start: "2027-01-02",
+    end: "2027-01-03",
+    count: 2,
+  });
+  expect(weekly.at(1)).toMatchObject({
+    start: "2027-01-04",
+    end: "2027-01-05",
+    paise: "12",
+  });
+  expect(periods(days, {}).at(0)).toMatchObject({
+    count: 3,
+    paise: "9007199254741003",
+  });
+  const daily = periods(days, { interval: "daily", start: "2027-01-01" });
+  expect(daily.at(1)).toMatchObject({ count: 0, paise: "0" });
+});
+test("report links preserve filters without accepting external return destinations", () => {
+  const q = reportQuery({
+    eventId: "none",
+    interval: "daily",
+    start: "2027-01-03",
+    breakdown: "categories",
+  })!;
+  const url = new URL(
+    historyPath(q, { categoryId: "a".repeat(24) }),
+    "https://example.org",
+  );
+  expect(expenseBrowse(Object.fromEntries(url.searchParams))).toMatchObject({
+    eventId: "none",
+    categoryId: "a".repeat(24),
+    start: q.start,
+    report: reportPath(q),
+  });
+  expect(expenseBrowse({ source: "//example.org" }).source).toBeUndefined();
+  expect(
+    reportQuery({ start: "2027-03-01", end: "2027-02-28" }),
+  ).toBeUndefined();
 });

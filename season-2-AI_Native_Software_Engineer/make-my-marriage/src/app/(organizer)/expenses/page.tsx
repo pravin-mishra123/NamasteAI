@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { Plus } from "lucide-react";
+import { ExpenseHeader } from "@/features/expenses/header";
 import { EventFrame, eventWorkspace } from "@/features/events/frame";
-import ui from "@/features/events/events.module.css";
+
 import { ExpenseList, ExpenseLoading } from "@/features/expenses/list";
 import { ExpenseNotice } from "@/features/expenses/notice";
 import {
@@ -65,18 +65,7 @@ export default async function Expenses({
   const query = expenseBrowse(await searchParams);
   return (
     <EventFrame expenses user={user} wedding={wedding}>
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1>Expense Management</h1>
-          <p className="mt-1 text-muted-foreground">
-            Track your wedding expenses and keep every payment organized.
-          </p>
-        </div>
-        <a href={expensePath("/expenses/new", query)} className={ui.primary}>
-          <Plus size={18} />
-          Add Expense
-        </a>
-      </header>
+      <ExpenseHeader query={query} />
       <ExpenseNotice weddingId={wedding.id} />
       <Suspense fallback={<ExpenseLoading />}>
         <History

@@ -376,7 +376,14 @@ Delete or archive according to dependency rules. Input: none. Output: no body.
 
 **GET /api/v1/expenses/summary** — O · 200
 
-Actual spend by category/event/vendor. Input: none. Output: Dashboard.
+Phase 4 reports actual recorded spend. Optional inclusive ISO calendar dates
+`start` and `end` filter expense dates. Optional `categoryId` and `eventId`
+accept one ID each, including `none` for unlinked events. Invalid filters
+return 400. The response includes totalPaise, count, averagePaise (nearest
+paisa, half up), categories, events, days with spending, five largest expenses
+and three most recently recorded expenses. Group and summary amounts use
+integer strings. Exclude deleted expenses and retain archived categories and
+cancelled events. Weeks start Monday. Vendor grouping awaits vendor links.
 
 **POST /api/v1/expenses/export** — O · 202 · idempotent key required
 
